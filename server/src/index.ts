@@ -1,4 +1,5 @@
-
+import authMiddleware from "./middleware/authMiddleware";
+import authRoutes from "./routes/auth";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -10,6 +11,8 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+app.use("/api/auth", authRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({
@@ -27,5 +30,13 @@ const startServer = async () => {
     console.log(`Server running on port ${PORT}`);
   });
 };
+
+app.get("/api/auth/profile", authMiddleware, (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "You have accessed a protected route!",
+    user: (req as any).user,
+  });
+});
 
 startServer();
