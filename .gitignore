@@ -1,0 +1,27 @@
+# DevVista
+
+Developer Project Showcase and Activity Sharing Platform.
+
+## Technology Stack
+
+- React
+- TypeScript
+- Node.js
+- Express.js
+- MongoDB Atlas
+
+## Project Structure
+
+- client: Frontend application
+- server: Backend application
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
