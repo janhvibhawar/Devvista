@@ -1,9 +1,14 @@
+
 import mongoose from "mongoose";
 
 interface IUser {
   name: string;
   email: string;
   password: string;
+
+  githubId?: number;
+  githubUsername?: string;
+  githubAccessToken?: string;
 }
 
 const userSchema = new mongoose.Schema<IUser>(
@@ -25,6 +30,21 @@ const userSchema = new mongoose.Schema<IUser>(
     password: {
       type: String,
       required: true,
+    },
+
+    githubId: {
+      type: Number,
+      unique: true,
+      sparse: true,
+    },
+
+    githubUsername: {
+      type: String,
+    },
+
+    githubAccessToken: {
+      type: String,
+      select: false,
     },
   },
   {
