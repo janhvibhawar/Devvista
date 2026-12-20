@@ -1,4 +1,7 @@
-import { encryptToken } from "../utils/tokenEncryption.js";
+import {
+  encryptToken,
+  decryptToken,
+} from "../utils/tokenEncryption.js";
 import express from "express";
 import type { Request, Response } from "express";
 import { randomBytes } from "crypto";
@@ -239,6 +242,75 @@ router.get("/callback", async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Something went wrong during GitHub authorization",
+    });
+  }
+});
+
+// Fetch GitHub repositories
+router.get("/repositories", authMiddleware, async (req, res) => {
+  try {
+    const userId = (req as any).user.userId;
+
+    // Find the logged-in DevVista user
+    const user = await User.findById(userId).select(
+      "+githubAccessToken"
+    );
+
+    if (!user || !user.githubAccessToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Please connect your GitHub account first",
+      });
+    }
+
+    // Decrypt GitHub access token
+    const accessToken = decryptToken(user.githubAccessToken);
+
+    // Fetch repositories from GitHub
+    const githubResponse = await fetch(
+      "https://api.github.com/user/repos?sort=updated&direction=desc&per_page=100&type=owner",
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+      }
+    );
+
+    if (!githubResponse.ok) {
+      return res.status(githubResponse.status).json({
+        success: false,
+        message: "Unable to fetch GitHub repositories",
+      });
+    }
+
+    const repositories = (await githubResponse.json()) as any[];
+
+    const formattedRepositories = repositories.map((repo) => ({
+      id: repo.id,
+      name: repo.name,
+      fullName: repo.full_name,
+      description: repo.description,
+      url: repo.html_url,
+      language: repo.language,
+      isPrivate: repo.private,
+      isFork: repo.fork,
+      stars: repo.stargazers_count,
+      updatedAt: repo.updated_at,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      count: formattedRepositories.length,
+      repositories: formattedRepositories,
+    });
+  } catch (error) {
+    console.error("GitHub repositories error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while fetching repositories",
     });
   }
 });
