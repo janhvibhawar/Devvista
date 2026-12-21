@@ -3,6 +3,11 @@ import express from "express";
 import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import authMiddleware from "../middleware/authMiddleware.js";
+import {
+  GitHubApiError,
+  fetchRepositoryActivity,
+  getUserGithubAccessToken,
+} from "../services/githubService.js";
 
 const router = express.Router();
 
@@ -349,6 +354,120 @@ router.put("/:id", authMiddleware, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Something went wrong while updating the project",
+    });
+  }
+});
+
+// Fetch and cache real GitHub activity for a saved project
+router.get("/:id/activity", authMiddleware, async (req, res) => {
+  try {
+    const userId = (req as any).user?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User authentication failed",
+      });
+    }
+
+    const { id } = req.params;
+
+    if (typeof id !== "string" || !mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid project ID",
+      });
+    }
+
+    const project = await Project.findOne({ _id: id, userId });
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found",
+      });
+    }
+
+    const useCache = req.query.useCache === "true";
+
+    if (useCache && project.lastSyncedAt) {
+      return res.status(200).json({
+        success: true,
+        message: "Cached GitHub activity retrieved successfully",
+        fromCache: true,
+        activity: {
+          repository: {
+            id: project.githubRepoId,
+            name: project.name,
+            fullName: project.fullName,
+            description: project.description ?? "",
+            url: project.url,
+            language: project.language ?? null,
+            isPrivate: project.isPrivate,
+            stars: project.stars,
+          },
+          languages: project.languages,
+          commitCount: project.commitCount,
+          recentCommits: project.recentCommits,
+          syncedAt: project.lastSyncedAt,
+        },
+        project,
+      });
+    }
+
+    const parts = project.fullName.split("/");
+    const owner = parts[0];
+    const repo = parts[1];
+
+    if (parts.length !== 2 || !owner || !repo) {
+      return res.status(400).json({
+        success: false,
+        message: "Project fullName must be in owner/repo format",
+      });
+    }
+
+    const accessToken = await getUserGithubAccessToken(userId);
+    const activity = await fetchRepositoryActivity(accessToken, owner, repo);
+
+    // Cache fetched stats and keep core metadata fresh on the project
+    project.name = activity.repository.name;
+    project.fullName = activity.repository.fullName;
+    project.description = activity.repository.description;
+    project.url = activity.repository.url;
+    project.language = activity.repository.language;
+    project.isPrivate = activity.repository.isPrivate;
+    project.stars = activity.repository.stars;
+    if (project.isPrivate && project.showOnProfile) {
+      project.showOnProfile = false;
+    }
+    project.languages = activity.languages;
+    project.commitCount = activity.commitCount;
+    project.recentCommits = activity.recentCommits;
+    project.lastSyncedAt = activity.syncedAt;
+
+    await project.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "GitHub activity fetched and cached successfully",
+      fromCache: false,
+      activity,
+      project,
+    });
+  } catch (error) {
+    if (error instanceof GitHubApiError) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+        reconnectRequired: error.reconnectRequired,
+      });
+    }
+
+    console.error("Project GitHub activity error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while fetching GitHub activity",
     });
   }
 });

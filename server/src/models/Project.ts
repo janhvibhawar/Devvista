@@ -1,6 +1,20 @@
 
 import mongoose from "mongoose";
 
+export interface IProjectLanguage {
+  name: string;
+  bytes: number;
+  percentage: number;
+}
+
+export interface ICommitSummary {
+  sha: string;
+  message: string;
+  authorName: string;
+  date: Date;
+  url: string;
+}
+
 interface IProject {
   userId: mongoose.Types.ObjectId;
   githubRepoId: number;
@@ -12,7 +26,59 @@ interface IProject {
   isPrivate: boolean;
   stars: number;
   showOnProfile: boolean;
+  languages: IProjectLanguage[];
+  commitCount: number;
+  recentCommits: ICommitSummary[];
+  lastSyncedAt: Date | null;
 }
+
+const projectLanguageSchema = new mongoose.Schema<IProjectLanguage>(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    bytes: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    percentage: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
+    },
+  },
+  { _id: false }
+);
+
+const commitSummarySchema = new mongoose.Schema<ICommitSummary>(
+  {
+    sha: {
+      type: String,
+      required: true,
+    },
+    message: {
+      type: String,
+      required: true,
+    },
+    authorName: {
+      type: String,
+      required: true,
+    },
+    date: {
+      type: Date,
+      required: true,
+    },
+    url: {
+      type: String,
+      required: true,
+    },
+  },
+  { _id: false }
+);
 
 const projectSchema = new mongoose.Schema<IProject>(
   {
@@ -57,6 +123,23 @@ const projectSchema = new mongoose.Schema<IProject>(
     showOnProfile: {
       type: Boolean,
       default: false,
+    },
+    languages: {
+      type: [projectLanguageSchema],
+      default: [],
+    },
+    commitCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    recentCommits: {
+      type: [commitSummarySchema],
+      default: [],
+    },
+    lastSyncedAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true }
