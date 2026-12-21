@@ -3,8 +3,9 @@ import {
   decryptToken,
 } from "../utils/tokenEncryption.js";
 import express from "express";
-import type { Request, Response } from "express";
-import { randomBytes } from "crypto";
+import type { CookieOptions, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import { randomBytes } from "node:crypto";
 
 import User from "../models/User.js";
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -31,8 +32,60 @@ interface GitHubUserResponse {
 
 const router = express.Router();
 
-// GitHub Login API
-router.get("/login", authMiddleware, (req, res) => {
+const OAUTH_STATE_COOKIE = "github_oauth_state";
+
+const getGithubCallbackUrl = (): string => {
+  return (
+    process.env.GITHUB_CALLBACK_URL?.trim() ||
+    "http://localhost:5000/api/github/callback"
+  );
+};
+
+const getOAuthCookieOptions = (): CookieOptions => ({
+  signed: true,
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 10 * 60 * 1000,
+});
+
+const clearOAuthStateCookie = (res: Response): void => {
+  const { maxAge: _maxAge, ...clearOptions } = getOAuthCookieOptions();
+  res.clearCookie(OAUTH_STATE_COOKIE, clearOptions);
+};
+
+const extractUserIdFromLoginRequest = (req: Request): string | null => {
+  const authHeader = req.headers.authorization;
+  const headerToken =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : undefined;
+  const queryToken =
+    typeof req.query.token === "string" && req.query.token.trim()
+      ? req.query.token.trim()
+      : undefined;
+
+  const token = headerToken || queryToken;
+  if (!token) {
+    return null;
+  }
+
+  const decoded = jwt.verify(token, process.env.JWT_SECRET as string);
+  if (
+    typeof decoded === "object" &&
+    decoded !== null &&
+    "userId" in decoded &&
+    typeof (decoded as { userId?: unknown }).userId === "string"
+  ) {
+    return (decoded as { userId: string }).userId;
+  }
+
+  return null;
+};
+
+// GitHub Login API (supports Authorization header or ?token=<JWT> browser redirect)
+router.get("/login", (req: Request, res: Response) => {
   const clientId = process.env.GITHUB_CLIENT_ID;
 
   if (!clientId) {
@@ -42,38 +95,58 @@ router.get("/login", authMiddleware, (req, res) => {
     });
   }
 
-  const userId = (req as any).user.userId;
+  let userId: string | null = null;
+  try {
+    userId = extractUserIdFromLoginRequest(req);
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  }
 
   if (!userId) {
     return res.status(401).json({
       success: false,
-      message: "User authentication failed",
+      message: "Please login first",
     });
+  }
+
+  const callbackUrl = getGithubCallbackUrl();
+  const parsedCallback = new URL(callbackUrl);
+  const requestHost = req.get("host");
+  const isLoopback = (hostname: string): boolean =>
+    hostname === "localhost" || hostname === "127.0.0.1";
+
+  // Ensure cookie host matches callback host when switching between localhost and 127.0.0.1
+  if (
+    requestHost &&
+    requestHost !== parsedCallback.host &&
+    isLoopback(req.hostname) &&
+    isLoopback(parsedCallback.hostname)
+  ) {
+    return res.redirect(`${parsedCallback.origin}${req.originalUrl}`);
   }
 
   // Generate a random OAuth state
   const state = randomBytes(32).toString("hex");
 
-  // Store state and DevVista user ID in a signed cookie
-  res.cookie("github_oauth_state", `${state}:${userId}`, {
-    signed: true,
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 10 * 60 * 1000,
-  });
+  // Store state and DevVista user ID in a signed HTTP-only cookie
+  res.cookie(OAUTH_STATE_COOKIE, `${state}:${userId}`, getOAuthCookieOptions());
 
-  const githubURL = new URL(
-    "https://github.com/login/oauth/authorize"
-  );
+  const githubURL = new URL("https://github.com/login/oauth/authorize");
 
   githubURL.searchParams.append("client_id", clientId);
-  githubURL.searchParams.append(
-    "redirect_uri",
-    "http://localhost:5000/api/github/callback"
-  );
+  githubURL.searchParams.append("redirect_uri", callbackUrl);
   githubURL.searchParams.append("scope", "read:user repo");
   githubURL.searchParams.append("state", state);
+
+  const shouldRedirect =
+    typeof req.query.token === "string" || req.query.redirect === "true";
+
+  if (shouldRedirect) {
+    return res.redirect(githubURL.toString());
+  }
 
   return res.status(200).json({
     success: true,
@@ -88,7 +161,7 @@ router.get("/callback", async (req: Request, res: Response) => {
 
     // Handle authorization denial
     if (error) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -98,7 +171,7 @@ router.get("/callback", async (req: Request, res: Response) => {
 
     // Validate callback parameters
     if (typeof code !== "string" || typeof state !== "string") {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -107,10 +180,10 @@ router.get("/callback", async (req: Request, res: Response) => {
     }
 
     // Read signed OAuth cookie
-    const savedState = req.signedCookies.github_oauth_state;
+    const savedState = req.signedCookies?.[OAUTH_STATE_COOKIE];
 
     if (typeof savedState !== "string") {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -122,7 +195,7 @@ router.get("/callback", async (req: Request, res: Response) => {
 
     // Verify OAuth state
     if (state !== originalState || !userId) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -143,6 +216,7 @@ router.get("/callback", async (req: Request, res: Response) => {
           client_id: process.env.GITHUB_CLIENT_ID,
           client_secret: process.env.GITHUB_CLIENT_SECRET,
           code,
+          redirect_uri: getGithubCallbackUrl(),
         }),
       }
     );
@@ -151,7 +225,7 @@ router.get("/callback", async (req: Request, res: Response) => {
       (await tokenResponse.json()) as GitHubTokenResponse;
 
     if (!tokenResponse.ok || !tokenData.access_token) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -181,7 +255,7 @@ router.get("/callback", async (req: Request, res: Response) => {
       !githubUser.id ||
       !githubUser.login
     ) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(400).json({
         success: false,
@@ -196,7 +270,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     });
 
     if (existingGithubUser) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(409).json({
         success: false,
@@ -211,7 +285,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     );
 
     if (!user) {
-      res.clearCookie("github_oauth_state");
+      clearOAuthStateCookie(res);
 
       return res.status(404).json({
         success: false,
@@ -227,7 +301,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     await user.save();
 
     // Clear OAuth cookie after successful connection
-    res.clearCookie("github_oauth_state");
+    clearOAuthStateCookie(res);
 
     return res.status(200).json({
       success: true,
@@ -242,7 +316,7 @@ router.get("/callback", async (req: Request, res: Response) => {
   } catch (error) {
     console.error("GitHub callback error:", error);
 
-    res.clearCookie("github_oauth_state");
+    clearOAuthStateCookie(res);
 
     return res.status(500).json({
       success: false,

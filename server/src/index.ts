@@ -6,8 +6,10 @@ import cookieParser from "cookie-parser";
 
 import connectDB from "./config/database.js";
 import authRoutes from "./routes/auth.js";
+import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
 import projectRoutes from "./routes/projects.js";
+import { UPLOADS_ROOT } from "./services/cardService.js";
 
 dotenv.config();
 
@@ -17,6 +19,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(cookieParser(process.env.COOKIE_SECRET));
+app.use("/uploads", express.static(UPLOADS_ROOT));
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
@@ -26,6 +29,9 @@ app.use("/api/github", githubRoutes);
 
 // Projects routes
 app.use("/api/projects", projectRoutes);
+
+// Content generation and review routes
+app.use("/api/content", contentRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {

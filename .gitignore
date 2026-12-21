@@ -27,3 +27,7 @@ dist/
 !.env.example
 
 server/.env
+
+# Uploaded and generated media
+server/uploads/
+uploads/
