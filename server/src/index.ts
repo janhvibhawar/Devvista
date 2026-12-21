@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -8,7 +7,10 @@ import connectDB from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
+import linkedinRoutes from "./routes/linkedin.js";
 import projectRoutes from "./routes/projects.js";
+import publishRoutes from "./routes/publish.js";
+import xRoutes from "./routes/x.js";
 import { UPLOADS_ROOT } from "./services/cardService.js";
 
 dotenv.config();
@@ -32,6 +34,11 @@ app.use("/api/projects", projectRoutes);
 
 // Content generation and review routes
 app.use("/api/content", contentRoutes);
+
+// Social OAuth & publishing routes
+app.use("/api/linkedin", linkedinRoutes);
+app.use("/api/x", xRoutes);
+app.use("/api/publish", publishRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
