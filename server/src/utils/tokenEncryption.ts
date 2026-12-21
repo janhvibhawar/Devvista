@@ -5,18 +5,19 @@ import {
 } from "node:crypto";
 
 const getEncryptionKey = (): Buffer => {
-  const key = process.env.GITHUB_TOKEN_ENCRYPTION_KEY;
+  const key =
+    process.env.TOKEN_ENCRYPTION_KEY ||
+    process.env.GITHUB_TOKEN_ENCRYPTION_KEY;
 
   if (!key || !/^[0-9a-fA-F]{64}$/.test(key)) {
     throw new Error(
-      "Invalid GitHub token encryption key. It must be 64 hexadecimal characters."
+      "Invalid token encryption key. It must be 64 hexadecimal characters."
     );
   }
 
   return Buffer.from(key, "hex");
 };
 
-// Encrypt GitHub access token
 export const encryptToken = (token: string): string => {
   const key = getEncryptionKey();
   const iv = randomBytes(12);
@@ -31,7 +32,6 @@ export const encryptToken = (token: string): string => {
   return `${iv.toString("hex")}:${authTag}:${encrypted}`;
 };
 
-// Decrypt GitHub access token when needed
 export const decryptToken = (encryptedToken: string): string => {
   const [ivHex, authTagHex, encrypted] = encryptedToken.split(":");
 
