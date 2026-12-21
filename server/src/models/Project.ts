@@ -8,9 +8,10 @@ interface IProject {
   fullName: string;
   description?: string;
   url: string;
-  language?: string;
+  language?: string | null;
   isPrivate: boolean;
   stars: number;
+  showOnProfile: boolean;
 }
 
 const projectSchema = new mongoose.Schema<IProject>(
@@ -52,6 +53,10 @@ const projectSchema = new mongoose.Schema<IProject>(
     stars: {
       type: Number,
       default: 0,
+    },
+    showOnProfile: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }
