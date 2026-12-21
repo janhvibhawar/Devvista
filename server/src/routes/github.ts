@@ -8,6 +8,11 @@ import { randomBytes } from "crypto";
 
 import User from "../models/User.js";
 import authMiddleware from "../middleware/authMiddleware.js";
+import {
+  GitHubApiError,
+  fetchRepositoryActivity,
+  getUserGithubAccessToken,
+} from "../services/githubService.js";
 
 interface GitHubTokenResponse {
   access_token?: string;
@@ -314,5 +319,62 @@ router.get("/repositories", authMiddleware, async (req, res) => {
     });
   }
 });
+
+// Fetch GitHub repository activity (metadata, languages, recent commits)
+router.get(
+  "/repositories/:owner/:repo/activity",
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const userId = (req as any).user?.userId;
+
+      if (!userId) {
+        return res.status(401).json({
+          success: false,
+          message: "User authentication failed",
+        });
+      }
+
+      const { owner, repo } = req.params;
+      const validSegment = /^[A-Za-z0-9._-]+$/;
+
+      if (
+        typeof owner !== "string" ||
+        typeof repo !== "string" ||
+        !validSegment.test(owner) ||
+        !validSegment.test(repo)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid repository owner or name",
+        });
+      }
+
+      const accessToken = await getUserGithubAccessToken(userId);
+      const activity = await fetchRepositoryActivity(accessToken, owner, repo);
+
+      return res.status(200).json({
+        success: true,
+        message: "GitHub repository activity fetched successfully",
+        activity,
+      });
+    } catch (error) {
+      if (error instanceof GitHubApiError) {
+        return res.status(error.status).json({
+          success: false,
+          message: error.message,
+          reconnectRequired: error.reconnectRequired,
+        });
+      }
+
+      console.error("GitHub repository activity error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Something went wrong while fetching repository activity",
+      });
+    }
+  }
+);
 
 export default router;

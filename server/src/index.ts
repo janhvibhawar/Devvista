@@ -8,7 +8,6 @@ import connectDB from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import githubRoutes from "./routes/github.js";
 import projectRoutes from "./routes/projects.js";
-import authMiddleware from "./middleware/authMiddleware.js";
 
 dotenv.config();
 
@@ -33,15 +32,6 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "DevVista server is running!",
-  });
-});
-
-// Protected profile route
-app.get("/api/auth/profile", authMiddleware, (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "You have accessed a protected route!",
-    user: (req as any).user,
   });
 });
 
