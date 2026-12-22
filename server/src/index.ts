@@ -9,6 +9,7 @@ import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
 import linkedinRoutes from "./routes/linkedin.js";
 import projectRoutes from "./routes/projects.js";
+import scheduleRoutes from "./routes/schedule.js";
 import publishRoutes from "./routes/publish.js";
 import xRoutes from "./routes/x.js";
 import { UPLOADS_ROOT } from "./services/cardService.js";
@@ -39,6 +40,9 @@ app.use("/api/content", contentRoutes);
 app.use("/api/linkedin", linkedinRoutes);
 app.use("/api/x", xRoutes);
 app.use("/api/publish", publishRoutes);
+
+// Scheduling & posting mode preferences routes
+app.use("/api/schedule", scheduleRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
