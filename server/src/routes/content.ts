@@ -10,6 +10,7 @@ import multer from "multer";
 import authMiddleware from "../middleware/authMiddleware.js";
 import GeneratedContent from "../models/GeneratedContent.js";
 import Project from "../models/Project.js";
+import ScheduledPost from "../models/SchedulePost.js";
 import User from "../models/User.js";
 import type { SocialPlatform } from "../models/User.js";
 import {
@@ -332,6 +333,34 @@ router.post("/generate", authMiddleware, async (req, res) => {
     user.dailyGenerationCount = usageBefore.used + 1;
     user.lastGenerationDate = todayUtc;
     await user.save();
+
+     // In Automatic Mode (when not paused), auto-approve and queue immediate publishing
+ let autoScheduledPost = null;
+ if (
+   user.postingMode === "automatic" &&
+   !user.autoPostingPaused &&
+   user.autoPlatforms.length > 0
+ ) {
+   const autoTargets = Array.from(new Set(user.autoPlatforms));
+   content.approved = true;
+   content.approvedAt = new Date();
+   content.selectedPlatforms = autoTargets;
+   for (const platform of autoTargets) {
+     content.platformStatus[platform].status = "scheduled";
+   }
+   await content.save();
+
+   autoScheduledPost = await ScheduledPost.create({
+     userId,
+     contentId: content._id,
+     platforms: autoTargets,
+     scheduledFor: new Date(),
+     timezone: "UTC",
+     sourceMode: "automatic",
+     status: "pending",
+   });
+ }
+
 
     const usageAfter = getDailyUsage(user, todayUtc, limit);
 

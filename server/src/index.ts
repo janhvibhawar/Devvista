@@ -9,10 +9,11 @@ import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
 import linkedinRoutes from "./routes/linkedin.js";
 import projectRoutes from "./routes/projects.js";
-import scheduleRoutes from "./routes/schedule.js";
 import publishRoutes from "./routes/publish.js";
+import scheduleRoutes from "./routes/schedule.js";
 import xRoutes from "./routes/x.js";
 import { UPLOADS_ROOT } from "./services/cardService.js";
+import { startPublishScheduler } from "./services/schedulerService.js";
 
 dotenv.config();
 
@@ -59,6 +60,7 @@ const startServer = async () => {
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
+    startPublishScheduler();
   });
 };
 
