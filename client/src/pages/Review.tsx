@@ -44,6 +44,7 @@ import {
 } from '../components/Icons.tsx'
 import { LoadingState } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
+import { ScheduleDateTimePicker } from '../components/ScheduleDateTimePicker.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
@@ -1775,41 +1776,28 @@ export default function Review() {
                       </div>
                     </div>
 
-                    <div className="schedule-form-grid">
-                      <div className="form-group">
-                        <label
-                          htmlFor="schedule-datetime"
-                          className="form-label"
-                        >
-                          Date &amp; time
-                          <span className="form-hint">24-hour or AM/PM</span>
-                        </label>
-                        <input
-                          id="schedule-datetime"
-                          type="datetime-local"
-                          className="input"
-                          value={scheduleDateTime}
-                          onChange={(e) => setScheduleDateTime(e.target.value)}
-                        />
-                      </div>
+                    <ScheduleDateTimePicker
+                      idPrefix="schedule"
+                      value={scheduleDateTime}
+                      onChange={setScheduleDateTime}
+                    />
 
-                      <div className="form-group">
-                        <label htmlFor="schedule-tz" className="form-label">
-                          Timezone
-                        </label>
-                        <select
-                          id="schedule-tz"
-                          className="select"
-                          value={scheduleTimezone}
-                          onChange={(e) => setScheduleTimezone(e.target.value)}
-                        >
-                          {TIMEZONE_OPTIONS.map((tz) => (
-                            <option key={tz.value} value={tz.value}>
-                              {tz.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    <div className="form-group" style={{ maxWidth: 420 }}>
+                      <label htmlFor="schedule-tz" className="form-label">
+                        Timezone
+                      </label>
+                      <select
+                        id="schedule-tz"
+                        className="select"
+                        value={scheduleTimezone}
+                        onChange={(e) => setScheduleTimezone(e.target.value)}
+                      >
+                        {TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     {(() => {
@@ -2031,37 +2019,28 @@ export default function Review() {
             gap: 'var(--space-4)',
           }}
         >
-          <div className="schedule-form-grid">
-            <div className="form-group">
-              <label htmlFor="edit-job-dt" className="form-label">
-                Date &amp; time
-              </label>
-              <input
-                id="edit-job-dt"
-                type="datetime-local"
-                className="input"
-                value={editDateTime}
-                onChange={(e) => setEditDateTime(e.target.value)}
-              />
-            </div>
+          <ScheduleDateTimePicker
+            idPrefix="edit-job"
+            value={editDateTime}
+            onChange={setEditDateTime}
+          />
 
-            <div className="form-group">
-              <label htmlFor="edit-job-tz" className="form-label">
-                Timezone
-              </label>
-              <select
-                id="edit-job-tz"
-                className="select"
-                value={editTimezone}
-                onChange={(e) => setEditTimezone(e.target.value)}
-              >
-                {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="form-group">
+            <label htmlFor="edit-job-tz" className="form-label">
+              Timezone
+            </label>
+            <select
+              id="edit-job-tz"
+              className="select"
+              value={editTimezone}
+              onChange={(e) => setEditTimezone(e.target.value)}
+            >
+              {TIMEZONE_OPTIONS.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           {(() => {
