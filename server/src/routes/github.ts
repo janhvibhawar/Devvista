@@ -14,6 +14,7 @@ import {
   fetchRepositoryActivity,
   getUserGithubAccessToken,
 } from "../services/githubService.js";
+import { redirectToConnect } from "../utils/oauthHelpers.js";
 
 interface GitHubTokenResponse {
   access_token?: string;
@@ -163,8 +164,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (error) {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "GitHub authorization was denied",
       });
     }
@@ -173,8 +174,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (typeof code !== "string" || typeof state !== "string") {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "Authorization code or state is missing",
       });
     }
@@ -185,8 +186,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (typeof savedState !== "string") {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "OAuth state cookie is missing or invalid",
       });
     }
@@ -197,8 +198,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (state !== originalState || !userId) {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "Invalid OAuth state",
       });
     }
@@ -227,8 +228,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (!tokenResponse.ok || !tokenData.access_token) {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message:
           tokenData.error_description ||
           "Failed to obtain GitHub access token",
@@ -257,8 +258,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     ) {
       clearOAuthStateCookie(res);
 
-      return res.status(400).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "Failed to fetch valid GitHub profile",
       });
     }
@@ -272,8 +273,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (existingGithubUser) {
       clearOAuthStateCookie(res);
 
-      return res.status(409).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message:
           "This GitHub account is already connected to another DevVista account",
       });
@@ -287,8 +288,8 @@ router.get("/callback", async (req: Request, res: Response) => {
     if (!user) {
       clearOAuthStateCookie(res);
 
-      return res.status(404).json({
-        success: false,
+      return redirectToConnect(res, {
+        oauthError: "github",
         message: "DevVista user not found",
       });
     }
@@ -303,23 +304,17 @@ router.get("/callback", async (req: Request, res: Response) => {
     // Clear OAuth cookie after successful connection
     clearOAuthStateCookie(res);
 
-    return res.status(200).json({
-      success: true,
-      message: "GitHub account connected successfully!",
-      github: {
-        id: githubUser.id,
-        username: githubUser.login,
-        name: githubUser.name,
-        avatar: githubUser.avatar_url,
-      },
+    return redirectToConnect(res, {
+      connected: "github",
+      handle: githubUser.login,
     });
   } catch (error) {
     console.error("GitHub callback error:", error);
 
     clearOAuthStateCookie(res);
 
-    return res.status(500).json({
-      success: false,
+    return redirectToConnect(res, {
+      oauthError: "github",
       message: "Something went wrong during GitHub authorization",
     });
   }

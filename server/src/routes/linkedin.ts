@@ -13,6 +13,7 @@ import {
   clearOAuthStateCookie,
   getAuthenticatedUserId,
   getOAuthCookieOptions,
+  redirectToConnect,
   resolveBrowserOrHeaderUserId,
 } from "../utils/oauthHelpers.js";
 import { encryptToken } from "../utils/tokenEncryption.js";
@@ -74,16 +75,16 @@ router.get("/callback", async (req, res) => {
   clearOAuthStateCookie(res, LINKEDIN_STATE_COOKIE);
 
   if (oauthError) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "linkedin",
       message: `LinkedIn authorization canceled or denied: ${oauthError}`,
     });
     return;
   }
 
   if (!rawCookie || !code || !state) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "linkedin",
       message: "LinkedIn OAuth state cookie is missing or invalid",
     });
     return;
@@ -93,16 +94,16 @@ router.get("/callback", async (req, res) => {
   try {
     parsedState = JSON.parse(rawCookie);
   } catch {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "linkedin",
       message: "Invalid LinkedIn OAuth state cookie payload",
     });
     return;
   }
 
   if (!parsedState.state || parsedState.state !== state || !parsedState.userId) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "linkedin",
       message: "LinkedIn OAuth state mismatch",
     });
     return;
@@ -135,22 +136,17 @@ router.get("/callback", async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
-    res.status(200).json({
-      success: true,
-      message: "LinkedIn account connected successfully!",
-      linkedin: {
-        connected: true,
-        connectionStatus: account.connectionStatus,
-        platformUserId: account.platformUserId,
-        displayName: account.displayName,
-        tokenExpiresAt: account.tokenExpiresAt,
-      },
+    redirectToConnect(res, {
+      connected: "linkedin",
+      handle: account.displayName || "LinkedIn Member",
     });
   } catch (error) {
-    const status = error instanceof SocialPublishError ? error.status : 500;
     const message =
       error instanceof Error ? error.message : "LinkedIn OAuth callback failed";
-    res.status(status).json({ success: false, message });
+    redirectToConnect(res, {
+      oauthError: "linkedin",
+      message,
+    });
   }
 });
 
