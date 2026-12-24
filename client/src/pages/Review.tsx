@@ -60,16 +60,131 @@ const X_MAX_CHARS = 280
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const ALLOWED_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
-const TIMEZONE_OPTIONS = [
-  'Asia/Kolkata',
-  'UTC',
-  'America/New_York',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Berlin',
-  'Asia/Singapore',
-  'Australia/Sydney',
+interface TimezoneOption {
+  value: string
+  label: string
+  short: string
+}
+
+const TIMEZONE_OPTIONS: TimezoneOption[] = [
+  {
+    value: 'Asia/Kolkata',
+    label: 'India Standard Time — IST (UTC+05:30)',
+    short: 'IST · India',
+  },
+  {
+    value: 'UTC',
+    label: 'UTC — Universal Time (UTC+00:00)',
+    short: 'UTC',
+  },
+  {
+    value: 'America/New_York',
+    label: 'US Eastern — New York (EST/EDT)',
+    short: 'New York',
+  },
+  {
+    value: 'America/Los_Angeles',
+    label: 'US Pacific — Los Angeles (PST/PDT)',
+    short: 'Los Angeles',
+  },
+  {
+    value: 'Europe/London',
+    label: 'UK — London (GMT/BST)',
+    short: 'London',
+  },
+  {
+    value: 'Europe/Berlin',
+    label: 'Central Europe — Berlin (CET/CEST)',
+    short: 'Berlin',
+  },
+  {
+    value: 'Asia/Singapore',
+    label: 'Singapore — SGT (UTC+08:00)',
+    short: 'Singapore',
+  },
+  {
+    value: 'Australia/Sydney',
+    label: 'Australia — Sydney (AEST/AEDT)',
+    short: 'Sydney',
+  },
 ]
+
+const getTimezoneShortLabel = (tz: string): string =>
+  TIMEZONE_OPTIONS.find((opt) => opt.value === tz)?.short ?? tz
+
+const formatRelativeTime = (target: Date): string => {
+  const diffMs = target.getTime() - Date.now()
+  if (diffMs <= 0) return 'in the past — please pick a future time'
+  const diffMin = Math.round(diffMs / 60000)
+  if (diffMin < 60) return `in ${diffMin} min${diffMin === 1 ? '' : 's'}`
+  const diffHours = Math.floor(diffMin / 60)
+  const remMin = diffMin % 60
+  if (diffHours < 24) {
+    return remMin > 0
+      ? `in ${diffHours} hr ${remMin} min`
+      : `in ${diffHours} hr${diffHours === 1 ? '' : 's'}`
+  }
+  const diffDays = Math.floor(diffHours / 24)
+  const remHours = diffHours % 24
+  return remHours > 0
+    ? `in ${diffDays} day${diffDays === 1 ? '' : 's'} ${remHours} hr`
+    : `in ${diffDays} day${diffDays === 1 ? '' : 's'}`
+}
+
+const getSchedulePreview = (
+  localInput: string,
+  tz: string
+): { valid: boolean; text: string } => {
+  if (!localInput) {
+    return { valid: false, text: 'Choose a date and time above.' }
+  }
+  const parsed = new Date(localInput)
+  if (Number.isNaN(parsed.getTime())) {
+    return { valid: false, text: 'Invalid date or time.' }
+  }
+  const isFuture = parsed.getTime() > Date.now()
+  let formatted: string
+  try {
+    formatted = parsed.toLocaleString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: tz,
+    })
+  } catch {
+    formatted = parsed.toLocaleString()
+  }
+  if (!isFuture) {
+    return {
+      valid: false,
+      text: `${formatted} (${getTimezoneShortLabel(tz)}) is in the past — please pick a future time.`,
+    }
+  }
+  return {
+    valid: true,
+    text: `Will publish on ${formatted} (${getTimezoneShortLabel(tz)}) — ${formatRelativeTime(parsed)}.`,
+  }
+}
+
+const getPresetDateTime = (preset: '15m' | '1h' | 'tom9' | 'tom18'): string => {
+  const d = new Date()
+  if (preset === '15m') {
+    d.setMinutes(d.getMinutes() + 15)
+  } else if (preset === '1h') {
+    d.setHours(d.getHours() + 1)
+  } else if (preset === 'tom9') {
+    d.setDate(d.getDate() + 1)
+    d.setHours(9, 0, 0, 0)
+  } else {
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+  }
+  d.setSeconds(0, 0)
+  return toLocalDateTimeInput(d)
+}
 
 type DraftFilter = 'all' | 'draft' | 'scheduled' | 'published' | 'failed'
 
@@ -1626,6 +1741,40 @@ export default function Review() {
                       />
                     )}
 
+                    <div className="form-group">
+                      <span className="form-label">Quick pick</span>
+                      <div className="drafts-filter-row">
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('15m'))}
+                        >
+                          +15 mins
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('1h'))}
+                        >
+                          +1 hour
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('tom9'))}
+                        >
+                          Tomorrow 9:00 AM
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('tom18'))}
+                        >
+                          Tomorrow 6:00 PM
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="schedule-form-grid">
                       <div className="form-group">
                         <label
@@ -1633,6 +1782,7 @@ export default function Review() {
                           className="form-label"
                         >
                           Date &amp; time
+                          <span className="form-hint">24-hour or AM/PM</span>
                         </label>
                         <input
                           id="schedule-datetime"
@@ -1654,13 +1804,26 @@ export default function Review() {
                           onChange={(e) => setScheduleTimezone(e.target.value)}
                         >
                           {TIMEZONE_OPTIONS.map((tz) => (
-                            <option key={tz} value={tz}>
-                              {tz}
+                            <option key={tz.value} value={tz.value}>
+                              {tz.label}
                             </option>
                           ))}
                         </select>
                       </div>
                     </div>
+
+                    {(() => {
+                      const preview = getSchedulePreview(
+                        scheduleDateTime,
+                        scheduleTimezone
+                      )
+                      return (
+                        <AlertBanner
+                          variant={preview.valid ? 'info' : 'warning'}
+                          message={preview.text}
+                        />
+                      )
+                    })()}
 
                     <div className="form-group">
                       <span className="form-label">Platforms to schedule</span>
@@ -1774,7 +1937,7 @@ export default function Review() {
                             <div className="queue-item-time">
                               {formatDateTime(job.scheduledFor, job.timezone)}{' '}
                               <span className="queue-item-tz">
-                                ({job.timezone})
+                                ({getTimezoneShortLabel(job.timezone)})
                               </span>
                             </div>
                             <p className="queue-item-snippet">
@@ -1893,13 +2056,23 @@ export default function Review() {
                 onChange={(e) => setEditTimezone(e.target.value)}
               >
                 {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
                   </option>
                 ))}
               </select>
             </div>
           </div>
+
+          {(() => {
+            const preview = getSchedulePreview(editDateTime, editTimezone)
+            return (
+              <AlertBanner
+                variant={preview.valid ? 'info' : 'warning'}
+                message={preview.text}
+              />
+            )
+          })()}
 
           <div className="form-group">
             <span className="form-label">Platforms</span>
