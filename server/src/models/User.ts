@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 export type PostingMode = "manual" | "automatic";
@@ -12,6 +11,10 @@ interface IUser {
   githubId?: number;
   githubUsername?: string;
   githubAccessToken?: string;
+
+  isProfilePublic: boolean;
+  profileSlug?: string | null;
+  bio: string;
 
   postingMode: PostingMode;
   autoPostingPaused: boolean;
@@ -54,6 +57,26 @@ const userSchema = new mongoose.Schema<IUser>(
     githubAccessToken: {
       type: String,
       select: false,
+    },
+
+    isProfilePublic: {
+      type: Boolean,
+      default: true,
+    },
+
+    profileSlug: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    bio: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 300,
     },
 
     postingMode: {

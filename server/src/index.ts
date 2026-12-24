@@ -9,6 +9,7 @@ import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
 import linkedinRoutes from "./routes/linkedin.js";
 import projectRoutes from "./routes/projects.js";
+import publicRoutes from "./routes/public.js";
 import publishRoutes from "./routes/publish.js";
 import scheduleRoutes from "./routes/schedule.js";
 import xRoutes from "./routes/x.js";
@@ -44,6 +45,9 @@ app.use("/api/publish", publishRoutes);
 
 // Scheduling & posting mode preferences routes
 app.use("/api/schedule", scheduleRoutes);
+
+// Public developer profile & visitor search routes
+app.use("/api/public", publicRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
