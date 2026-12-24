@@ -9,9 +9,12 @@ import contentRoutes from "./routes/content.js";
 import githubRoutes from "./routes/github.js";
 import linkedinRoutes from "./routes/linkedin.js";
 import projectRoutes from "./routes/projects.js";
+import publicRoutes from "./routes/public.js";
 import publishRoutes from "./routes/publish.js";
+import scheduleRoutes from "./routes/schedule.js";
 import xRoutes from "./routes/x.js";
 import { UPLOADS_ROOT } from "./services/cardService.js";
+import { startPublishScheduler } from "./services/schedulerService.js";
 
 dotenv.config();
 
@@ -40,6 +43,12 @@ app.use("/api/linkedin", linkedinRoutes);
 app.use("/api/x", xRoutes);
 app.use("/api/publish", publishRoutes);
 
+// Scheduling & posting mode preferences routes
+app.use("/api/schedule", scheduleRoutes);
+
+// Public developer profile & visitor search routes
+app.use("/api/public", publicRoutes);
+
 // Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
@@ -55,6 +64,7 @@ const startServer = async () => {
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
+    startPublishScheduler();
   });
 };
 
