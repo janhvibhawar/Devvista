@@ -84,10 +84,12 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null)
   const [retryTick, setRetryTick] = useState(0)
 
-  // Debounce search input by 300ms and mirror in ?q=
+  // Debounce search input by 300ms and mirror in ?q= only when query changes
   useEffect(() => {
+    const trimmed = queryInput.trim()
+    if (trimmed === debouncedQuery) return
+
     const timer = window.setTimeout(() => {
-      const trimmed = queryInput.trim()
       setLoading(true)
       setError(null)
       setDebouncedQuery(trimmed)
@@ -99,7 +101,7 @@ export default function Home() {
     }, 300)
 
     return () => window.clearTimeout(timer)
-  }, [queryInput, setSearchParams])
+  }, [queryInput, debouncedQuery, setSearchParams])
 
   useEffect(() => {
     let active = true
