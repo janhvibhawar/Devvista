@@ -23,6 +23,7 @@ import { LoadingState } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type { PublicDeveloperDetailResponse, PublicProject } from '../types/api.ts'
 
 const LANG_COLORS = [
@@ -174,6 +175,13 @@ export default function Profile() {
   const { pushToast } = useToast()
 
   const [data, setData] = useState<PublicDeveloperDetailResponse | null>(null)
+  usePageTitle(
+    data?.developer.name
+      ? `${data.developer.name} (@${data.developer.shareHandle})`
+      : username
+        ? `@${username}`
+        : 'Developer Profile'
+  )
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)

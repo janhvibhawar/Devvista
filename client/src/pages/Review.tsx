@@ -28,6 +28,9 @@ import { EmptyState } from '../components/EmptyState.tsx'
 import {
   CalendarIcon,
   CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   FolderGitIcon,
   LinkedInIcon,
@@ -43,6 +46,7 @@ import { LoadingState } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type {
   DailyLimitInfo,
   GeneratedContent,
@@ -189,6 +193,7 @@ export default function Review() {
   const [reconnectFlags, setReconnectFlags] = useState<
     Partial<Record<SocialPlatform, boolean>>
   >({})
+  const [copiedField, setCopiedField] = useState<'linkedin' | 'x' | null>(null)
 
   // Delete draft modal
   const [deleteTarget, setDeleteTarget] = useState<GeneratedContent | null>(
@@ -303,6 +308,12 @@ export default function Review() {
   const activeContent = useMemo(
     () => contents.find((c) => c._id === selectedId) ?? null,
     [contents, selectedId]
+  )
+
+  usePageTitle(
+    activeContent
+      ? `Review: ${getProjectName(activeContent)}`
+      : 'Review & Publish'
   )
 
   const filteredContents = useMemo(
@@ -820,6 +831,52 @@ export default function Review() {
     }
   }
 
+  const handleCopyText = async (
+    kind: 'linkedin' | 'x',
+    text: string,
+    label: string
+  ) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedField(kind)
+      pushToast('success', `${label} copied to clipboard!`)
+      window.setTimeout(() => {
+        setCopiedField((prev) => (prev === kind ? null : prev))
+      }, 2000)
+    } catch {
+      pushToast('error', `Could not copy ${label.toLowerCase()} automatically.`)
+    }
+  }
+
+  // Ctrl+S / Cmd+S shortcut to save draft changes
+  const saveShortcutRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    saveShortcutRef.current = () => {
+      if (
+        !activeContent ||
+        saving ||
+        !isDirty ||
+        (!xLocked && xOverLimit) ||
+        selectedPlatforms.length === 0
+      ) {
+        return
+      }
+      void handleSaveChanges()
+    }
+  })
+
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!activeContent) return
+        e.preventDefault()
+        saveShortcutRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [activeContent])
+
   const handleRefreshAll = () => {
     setLoading(true)
     setError(null)
@@ -1289,6 +1346,64 @@ export default function Review() {
                       </div>
                     </div>
 
+                    <div className="copy-actions-strip">
+                      <span className="copy-actions-label">Quick copy</span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          const combined =
+                            hashtags.length > 0
+                              ? `${linkedinCaption.trim()}\n\n${hashtags.join(' ')}`
+                              : linkedinCaption.trim()
+                          void handleCopyText(
+                            'linkedin',
+                            combined,
+                            'LinkedIn post'
+                          )
+                        }}
+                      >
+                        {copiedField === 'linkedin' ? (
+                          <CheckIcon size={13} />
+                        ) : (
+                          <CopyIcon size={13} />
+                        )}
+                        <span>
+                          {copiedField === 'linkedin'
+                            ? 'Copied LinkedIn!'
+                            : 'Copy LinkedIn Post'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          void handleCopyText('x', xPost.trim(), 'X post')
+                        }
+                      >
+                        {copiedField === 'x' ? (
+                          <CheckIcon size={13} />
+                        ) : (
+                          <CopyIcon size={13} />
+                        )}
+                        <span>
+                          {copiedField === 'x' ? 'Copied X!' : 'Copy X Post'}
+                        </span>
+                      </button>
+                      {activeImageUrl && (
+                        <a
+                          href={activeImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          download
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <DownloadIcon size={14} />
+                          <span>Card Image</span>
+                        </a>
+                      )}
+                    </div>
+
                     <div className="editor-action-bar">
                       <span className="form-hint">
                         {activeContent.approved && !isDirty
@@ -1306,11 +1421,13 @@ export default function Review() {
                             (!xLocked && xOverLimit) ||
                             selectedPlatforms.length === 0
                           }
+                          title="Save draft changes (Ctrl+S / Cmd+S)"
                         >
                           {saving && (
                             <span className="spinner" aria-hidden="true" />
                           )}
                           <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                          <kbd className="kbd-hint">Ctrl+S</kbd>
                         </button>
                         <button
                           type="button"

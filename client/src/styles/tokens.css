@@ -1,11 +1,15 @@
 :root {
   /* Palette — Light Neutral Developer Canvas + Indigo Accent + Dark Showcase */
+  color-scheme: light;
   --bg-canvas: #f6f7fb;
   --bg-surface: #ffffff;
   --bg-surface-muted: #f8fafc;
   --bg-subtle: #f1f5f9;
+  --bg-navbar: rgba(255, 255, 255, 0.88);
   --bg-dark: #0f172a;
   --bg-dark-elevated: #1e293b;
+  --skeleton-base: #eef2f6;
+  --skeleton-highlight: #e2e8f0;
 
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
@@ -98,4 +102,58 @@
   /* Motion */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #090d16;
+  --bg-surface: #111827;
+  --bg-surface-muted: #0f172a;
+  --bg-subtle: #1e293b;
+  --bg-navbar: rgba(15, 23, 42, 0.88);
+  --bg-dark: #020617;
+  --bg-dark-elevated: #0f172a;
+  --skeleton-base: #1e293b;
+  --skeleton-highlight: #293548;
+
+  --border: #1f2937;
+  --border-strong: #334155;
+  --border-dark: rgba(148, 163, 184, 0.18);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-inverse: #f8fafc;
+  --text-inverse-muted: #94a3b8;
+
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.35);
+
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --success-border: rgba(52, 211, 153, 0.3);
+  --success-text: #6ee7b7;
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.32);
+  --warning-text: #fcd34d;
+
+  --info: #60a5fa;
+  --info-soft: rgba(59, 130, 246, 0.14);
+  --info-border: rgba(96, 165, 250, 0.32);
+  --info-text: #93c5fd;
+
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.32);
+  --danger-text: #fca5a5;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 8px 20px -4px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 40px -12px rgba(0, 0, 0, 0.65);
+  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.32);
 }

@@ -28,6 +28,7 @@ import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type { ProfileSettings, SocialStatusResponse } from '../types/api.ts'
 
 const SLUG_REGEX = /^[a-z0-9_-]{3,30}$/
@@ -44,6 +45,7 @@ const formatExpiry = (iso?: string | null): string | null => {
 }
 
 export default function Connect() {
+  usePageTitle('Connect Accounts')
   const { user, refreshUser } = useAuth()
   const { pushToast } = useToast()
 

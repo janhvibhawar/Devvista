@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.ts'
 import { BrandLogoIcon } from './Icons.tsx'
+import { ThemeToggle } from './ThemeToggle.tsx'
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { isAuthenticated, user } = useAuth()
@@ -21,6 +22,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <NavLink to="/" end className="public-nav-link hide-mobile">
               Explore
             </NavLink>
+            <ThemeToggle compact />
             {isAuthenticated ? (
               <>
                 <Link to="/projects" className="public-nav-link hide-mobile">
