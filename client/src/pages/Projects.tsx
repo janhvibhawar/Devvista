@@ -32,6 +32,7 @@ import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type { GitHubRepo, Project, SocialPlatform } from '../types/api.ts'
 
 const LANG_COLORS = [
@@ -55,6 +56,7 @@ const formatShortDate = (iso?: string | null): string | null => {
 }
 
 export default function Projects() {
+  usePageTitle('My Projects')
   const { user } = useAuth()
   const { pushToast } = useToast()
   const navigate = useNavigate()

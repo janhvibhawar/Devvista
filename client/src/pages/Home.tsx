@@ -22,6 +22,7 @@ import {
 import { SkeletonGrid } from '../components/LoadingState.tsx'
 import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useAuth } from '../context/useAuth.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type { PublicDeveloperSummary, PublicProject } from '../types/api.ts'
 
 const getInitials = (name: string): string =>
@@ -71,6 +72,7 @@ function ProjectPreviewRow({ project }: { project: PublicProject }) {
 }
 
 export default function Home() {
+  usePageTitle('Explore Developers')
   const { isAuthenticated } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialQuery = searchParams.get('q') ?? ''

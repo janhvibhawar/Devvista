@@ -14,6 +14,7 @@ import {
   generatePkcePair,
   getAuthenticatedUserId,
   getOAuthCookieOptions,
+  redirectToConnect,
   resolveBrowserOrHeaderUserId,
 } from "../utils/oauthHelpers.js";
 import { encryptToken } from "../utils/tokenEncryption.js";
@@ -86,16 +87,16 @@ router.get("/callback", async (req, res) => {
   clearOAuthStateCookie(res, X_STATE_COOKIE);
 
   if (oauthError) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "x",
       message: `X authorization canceled or denied: ${oauthError}`,
     });
     return;
   }
 
   if (!rawCookie || !code || !state) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "x",
       message: "X OAuth state cookie is missing or invalid",
     });
     return;
@@ -105,8 +106,8 @@ router.get("/callback", async (req, res) => {
   try {
     parsed = JSON.parse(rawCookie);
   } catch {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "x",
       message: "Invalid X OAuth state cookie payload",
     });
     return;
@@ -118,8 +119,8 @@ router.get("/callback", async (req, res) => {
     !parsed.codeVerifier ||
     !parsed.userId
   ) {
-    res.status(400).json({
-      success: false,
+    redirectToConnect(res, {
+      oauthError: "x",
       message: "X OAuth state mismatch",
     });
     return;
@@ -152,21 +153,16 @@ router.get("/callback", async (req, res) => {
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
-    res.status(200).json({
-      success: true,
-      message: "X account connected successfully!",
-      x: {
-        connected: true,
-        connectionStatus: account.connectionStatus,
-        platformUserId: account.platformUserId,
-        platformUsername: account.platformUsername,
-        displayName: account.displayName,
-        tokenExpiresAt: account.tokenExpiresAt,
-      },
+    redirectToConnect(res, {
+      connected: "x",
+      handle: account.platformUsername || account.displayName || "X account",
     });
   } catch (err: unknown) {
-    const { status, message } = extractRouteError(err, "X OAuth callback failed");
-    res.status(status).json({ success: false, message });
+    const { message } = extractRouteError(err, "X OAuth callback failed");
+    redirectToConnect(res, {
+      oauthError: "x",
+      message,
+    });
   }
 });
 

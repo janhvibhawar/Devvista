@@ -4,6 +4,7 @@
 @import './styles/public.css';
 @import './styles/workspace.css';
 @import './styles/review.css';
+@import './styles/polish.css';
 
 *,
 *::before,

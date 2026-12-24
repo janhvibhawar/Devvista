@@ -6,8 +6,10 @@ import { CheckIcon, SparklesIcon } from '../components/Icons.tsx'
 import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function Register() {
+  usePageTitle('Create Account')
   const { register } = useAuth()
   const { pushToast } = useToast()
   const navigate = useNavigate()

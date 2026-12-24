@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import {
   buildOAuthLoginUrl,
@@ -28,6 +28,7 @@ import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type { ProfileSettings, SocialStatusResponse } from '../types/api.ts'
 
 const SLUG_REGEX = /^[a-z0-9_-]{3,30}$/
@@ -44,12 +45,53 @@ const formatExpiry = (iso?: string | null): string | null => {
 }
 
 export default function Connect() {
+  usePageTitle('Connect Accounts')
   const { user, refreshUser } = useAuth()
   const { pushToast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [oauthBanner, setOauthBanner] = useState<{
+    variant: 'success' | 'error'
+    title: string
+    message: string
+  } | null>(() => {
+    const connected = searchParams.get('connected')
+    const handle = searchParams.get('handle')
+    const oauthError = searchParams.get('oauthError')
+    const message = searchParams.get('message')
+    const formatPlatform = (p: string | null) =>
+      p === 'github'
+        ? 'GitHub'
+        : p === 'linkedin'
+          ? 'LinkedIn'
+          : p === 'x'
+            ? 'X'
+            : 'Account'
+
+    if (connected) {
+      const label = formatPlatform(connected)
+      return {
+        variant: 'success',
+        title: `${label} connected`,
+        message: handle
+          ? `${label} account (${handle}) is now connected to DevVista.`
+          : `${label} account is now connected to DevVista.`,
+      }
+    }
+    if (oauthError) {
+      const label = formatPlatform(oauthError)
+      return {
+        variant: 'error',
+        title: `${label} connection failed`,
+        message:
+          message || `Could not complete ${label} authorization. Please try again.`,
+      }
+    }
+    return null
+  })
 
   const [linkedin, setLinkedin] = useState<SocialStatusResponse>({
     success: true,
@@ -162,24 +204,25 @@ export default function Connect() {
     }
   }, [refreshStatuses])
 
+  // Notify and clean up OAuth redirect query params (?connected=... or ?oauthError=...)
+  useEffect(() => {
+    const connected = searchParams.get('connected')
+    const oauthError = searchParams.get('oauthError')
+    if (!connected && !oauthError) return
+
+    if (oauthBanner) {
+      pushToast(oauthBanner.variant, oauthBanner.message)
+    }
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams, pushToast, oauthBanner])
+
   const openOAuthTab = (platform: 'github' | 'linkedin' | 'x') => {
     const url = buildOAuthLoginUrl(platform)
     if (!url) {
       pushToast('error', 'Please sign in again before connecting an account.')
       return
     }
-    window.open(url, '_blank', 'noopener,noreferrer')
-    const label =
-      platform === 'github'
-        ? 'GitHub'
-        : platform === 'linkedin'
-          ? 'LinkedIn'
-          : 'X'
-    pushToast(
-      'info',
-      `${label} authorization opened in a new tab. Return here once approved and status will refresh automatically.`,
-      6000
-    )
+    window.location.assign(url)
   }
 
   const handleConfirmDisconnect = async () => {
@@ -296,10 +339,29 @@ export default function Connect() {
         </div>
       </div>
 
+      {oauthBanner && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <AlertBanner
+            variant={oauthBanner.variant}
+            title={oauthBanner.title}
+            message={oauthBanner.message}
+            action={
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setOauthBanner(null)}
+              >
+                Dismiss
+              </button>
+            }
+          />
+        </div>
+      )}
+
       <div style={{ marginBottom: 'var(--space-5)' }}>
         <AlertBanner
           variant="info"
-          message="OAuth authorization opens in a new browser tab. After approving access, return to this tab — connection status refreshes automatically (or click Refresh Status)."
+          message="Clicking Connect redirects securely to GitHub, LinkedIn, or X and brings you right back here automatically once authorized."
         />
       </div>
 

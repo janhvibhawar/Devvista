@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   XIcon,
 } from './Icons.tsx'
+import { ThemeToggle } from './ThemeToggle.tsx'
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
@@ -118,14 +119,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="user-email">{user?.email ?? ''}</div>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm btn-full"
-            onClick={handleLogout}
-          >
-            <LogOutIcon size={15} />
-            <span>Sign out</span>
-          </button>
+          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            <ThemeToggle compact />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ flex: 1 }}
+              onClick={handleLogout}
+            >
+              <LogOutIcon size={15} />
+              <span>Sign out</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -137,14 +142,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </span>
             <span>DevVista</span>
           </Link>
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation menu"
-          >
-            <MenuIcon size={18} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <ThemeToggle compact />
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <MenuIcon size={18} />
+            </button>
+          </div>
         </header>
 
         <main className="app-main">{children}</main>

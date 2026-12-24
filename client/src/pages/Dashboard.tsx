@@ -4,7 +4,9 @@ import { ApiError, resolveAssetUrl } from '../api/client.ts'
 import {
   fetchConnectedAccounts,
   fetchContents,
+  fetchMyProfileSettings,
   fetchPostingPreferences,
+  fetchProjects,
   fetchScheduledPosts,
   updatePostingPreferences,
 } from '../api/endpoints.ts'
@@ -14,6 +16,7 @@ import { EmptyState } from '../components/EmptyState.tsx'
 import {
   ArrowRightIcon,
   CalendarIcon,
+  CheckIcon,
   FolderGitIcon,
   GitHubIcon,
   LinkIcon,
@@ -27,10 +30,13 @@ import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type {
   GeneratedContent,
   PostingMode,
   PostingPreferences,
+  ProfileSettings,
+  Project,
   ScheduledPost,
   SocialAccountInfo,
   SocialPlatform,
@@ -66,6 +72,7 @@ const getScheduleSummary = (job: ScheduledPost): string => {
 }
 
 export default function Dashboard() {
+  usePageTitle('Dashboard')
   const { user } = useAuth()
   const { pushToast } = useToast()
 
@@ -80,8 +87,12 @@ export default function Dashboard() {
     linkedin: { connected: false, connectionStatus: 'disconnected' },
     x: { connected: false, connectionStatus: 'disconnected' },
   })
+  const [projects, setProjects] = useState<Project[]>([])
+  const [profileSettings, setProfileSettings] =
+    useState<ProfileSettings | null>(null)
   const [contents, setContents] = useState<GeneratedContent[]>([])
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>([])
+  const [hideCompletedChecklist, setHideCompletedChecklist] = useState(false)
 
   // Preferences form state
   const [savedPrefs, setSavedPrefs] = useState<PostingPreferences>({
@@ -100,13 +111,21 @@ export default function Dashboard() {
 
     const run = async () => {
       try {
-        const [accountsRes, prefsRes, contentRes, scheduleRes] =
-          await Promise.all([
-            fetchConnectedAccounts(),
-            fetchPostingPreferences(),
-            fetchContents(),
-            fetchScheduledPosts('pending'),
-          ])
+        const [
+          accountsRes,
+          prefsRes,
+          contentRes,
+          scheduleRes,
+          projectsRes,
+          profileRes,
+        ] = await Promise.all([
+          fetchConnectedAccounts(),
+          fetchPostingPreferences(),
+          fetchContents(),
+          fetchScheduledPosts('pending'),
+          fetchProjects(),
+          fetchMyProfileSettings(),
+        ])
 
         if (!active) return
         setAccounts(accountsRes.accounts)
@@ -116,6 +135,8 @@ export default function Dashboard() {
         setAutoPlatforms(prefsRes.preferences.autoPlatforms)
         setContents(contentRes.contents ?? [])
         setScheduledPosts(scheduleRes.scheduledPosts ?? [])
+        setProjects(projectsRes.projects ?? [])
+        setProfileSettings(profileRes.profileSettings)
         setError(null)
       } catch (err) {
         if (!active) return
@@ -154,6 +175,67 @@ export default function Dashboard() {
       publishedCount,
     }
   }, [user, accounts, contents, scheduledPosts])
+
+  const onboardingSteps = useMemo(() => {
+    const hasPublicProject = projects.some(
+      (p) => p.showOnProfile && !p.isPrivate
+    )
+    const isPortfolioReady =
+      Boolean(profileSettings?.isProfilePublic) &&
+      hasPublicProject &&
+      contents.length > 0
+
+    return [
+      {
+        id: 'github',
+        title: 'Connect GitHub',
+        description: 'Link your account to read repos and commit history.',
+        done: Boolean(user?.isGithubConnected),
+        href: '/connect',
+        cta: 'Connect GitHub',
+      },
+      {
+        id: 'project',
+        title: 'Import a project',
+        description: 'Save at least one repository to your workspace.',
+        done: projects.length > 0,
+        href: '/projects',
+        cta: 'Browse repos',
+      },
+      {
+        id: 'generate',
+        title: 'Generate first post',
+        description: 'Create AI copy and a 1200×630 PNG project card.',
+        done: contents.length > 0,
+        href: '/projects',
+        cta: 'Generate post',
+      },
+      {
+        id: 'socials',
+        title: 'Link LinkedIn or X',
+        description: 'Connect a publishing platform for one-click posting.',
+        done: accounts.linkedin.connected || accounts.x.connected,
+        href: '/connect',
+        cta: 'Connect socials',
+      },
+      {
+        id: 'portfolio',
+        title: 'Publish portfolio',
+        description: 'Keep profile public and showcase a summarized repo.',
+        done: isPortfolioReady,
+        href: isPortfolioReady
+          ? `/profile/${encodeURIComponent(profileSettings?.shareHandle ?? user?.githubUsername ?? '')}`
+          : '/projects',
+        cta: hasPublicProject ? 'Profile settings' : 'Select project',
+      },
+    ]
+  }, [user, accounts, projects, contents, profileSettings])
+
+  const completedSteps = onboardingSteps.filter((s) => s.done).length
+  const checklistPct = Math.round(
+    (completedSteps / onboardingSteps.length) * 100
+  )
+  const allStepsDone = completedSteps === onboardingSteps.length
 
   const isPrefsDirty = useMemo(() => {
     const a = [...autoPlatforms].sort().join(',')
@@ -264,6 +346,97 @@ export default function Dashboard() {
         <LoadingState label="Loading your workspace..." />
       ) : (
         <>
+          {/* Guided Onboarding Checklist */}
+          {!(allStepsDone && hideCompletedChecklist) && (
+            <section
+              className="card onboarding-card"
+              aria-label="Getting started checklist"
+            >
+              <div className="card-header">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <h2 className="card-title">
+                      {allStepsDone
+                        ? 'Your DevVista setup is complete!'
+                        : 'Getting started checklist'}
+                    </h2>
+                    <span
+                      className={`badge ${allStepsDone ? 'badge-success' : 'badge-accent'}`}
+                    >
+                      {completedSteps} / {onboardingSteps.length} done
+                    </span>
+                  </div>
+                  <div className="onboarding-progress-wrap">
+                    <div className="onboarding-progress-track">
+                      <div
+                        className="onboarding-progress-fill"
+                        style={{ width: `${checklistPct}%` }}
+                      />
+                    </div>
+                    <span className="onboarding-progress-text">
+                      {checklistPct}%
+                    </span>
+                  </div>
+                </div>
+                {allStepsDone && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setHideCompletedChecklist(true)}
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+
+              <div className="card-body">
+                <div className="onboarding-steps-grid">
+                  {onboardingSteps.map((step, index) => (
+                    <div
+                      key={step.id}
+                      className={`onboarding-step${step.done ? ' is-done' : ''}`}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                        <div className="onboarding-step-head">
+                          <span className="onboarding-step-circle">
+                            {step.done ? <CheckIcon size={13} /> : index + 1}
+                          </span>
+                          <h3 className="onboarding-step-title">{step.title}</h3>
+                        </div>
+                        <p className="onboarding-step-desc">
+                          {step.description}
+                        </p>
+                      </div>
+                      {!step.done ? (
+                        <Link to={step.href} className="onboarding-step-link">
+                          <span>{step.cta}</span>
+                          <ArrowRightIcon size={13} />
+                        </Link>
+                      ) : (
+                        <span
+                          style={{
+                            fontSize: 'var(--text-xs)',
+                            fontWeight: 600,
+                            color: 'var(--success-text)',
+                          }}
+                        >
+                          Completed
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* KPI Strip */}
           <section className="kpi-grid" aria-label="Workspace overview">
             <div className="card kpi-card">

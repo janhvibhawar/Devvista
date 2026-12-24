@@ -101,3 +101,21 @@ export const generatePkcePair = (): {
     .digest("base64url");
   return { codeVerifier, codeChallenge };
 };
+
+export const getFrontendConnectUrl = (): string => {
+  const base =
+    process.env.FRONTEND_URL?.trim().replace(/\/+$/, "") ||
+    "http://localhost:5173";
+  return `${base}/connect`;
+};
+
+export const redirectToConnect = (
+  res: Response,
+  params: Record<string, string>
+): void => {
+  const target = new URL(getFrontendConnectUrl());
+  for (const [key, value] of Object.entries(params)) {
+    target.searchParams.set(key, value);
+  }
+  res.redirect(target.toString());
+};

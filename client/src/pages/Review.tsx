@@ -28,6 +28,9 @@ import { EmptyState } from '../components/EmptyState.tsx'
 import {
   CalendarIcon,
   CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
   ExternalLinkIcon,
   FolderGitIcon,
   LinkedInIcon,
@@ -41,8 +44,10 @@ import {
 } from '../components/Icons.tsx'
 import { LoadingState } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
+import { ScheduleDateTimePicker } from '../components/ScheduleDateTimePicker.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { useToast } from '../context/useToast.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type {
   DailyLimitInfo,
   GeneratedContent,
@@ -56,16 +61,131 @@ const X_MAX_CHARS = 280
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const ALLOWED_UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
-const TIMEZONE_OPTIONS = [
-  'Asia/Kolkata',
-  'UTC',
-  'America/New_York',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Berlin',
-  'Asia/Singapore',
-  'Australia/Sydney',
+interface TimezoneOption {
+  value: string
+  label: string
+  short: string
+}
+
+const TIMEZONE_OPTIONS: TimezoneOption[] = [
+  {
+    value: 'Asia/Kolkata',
+    label: 'India Standard Time — IST (UTC+05:30)',
+    short: 'IST · India',
+  },
+  {
+    value: 'UTC',
+    label: 'UTC — Universal Time (UTC+00:00)',
+    short: 'UTC',
+  },
+  {
+    value: 'America/New_York',
+    label: 'US Eastern — New York (EST/EDT)',
+    short: 'New York',
+  },
+  {
+    value: 'America/Los_Angeles',
+    label: 'US Pacific — Los Angeles (PST/PDT)',
+    short: 'Los Angeles',
+  },
+  {
+    value: 'Europe/London',
+    label: 'UK — London (GMT/BST)',
+    short: 'London',
+  },
+  {
+    value: 'Europe/Berlin',
+    label: 'Central Europe — Berlin (CET/CEST)',
+    short: 'Berlin',
+  },
+  {
+    value: 'Asia/Singapore',
+    label: 'Singapore — SGT (UTC+08:00)',
+    short: 'Singapore',
+  },
+  {
+    value: 'Australia/Sydney',
+    label: 'Australia — Sydney (AEST/AEDT)',
+    short: 'Sydney',
+  },
 ]
+
+const getTimezoneShortLabel = (tz: string): string =>
+  TIMEZONE_OPTIONS.find((opt) => opt.value === tz)?.short ?? tz
+
+const formatRelativeTime = (target: Date): string => {
+  const diffMs = target.getTime() - Date.now()
+  if (diffMs <= 0) return 'in the past — please pick a future time'
+  const diffMin = Math.round(diffMs / 60000)
+  if (diffMin < 60) return `in ${diffMin} min${diffMin === 1 ? '' : 's'}`
+  const diffHours = Math.floor(diffMin / 60)
+  const remMin = diffMin % 60
+  if (diffHours < 24) {
+    return remMin > 0
+      ? `in ${diffHours} hr ${remMin} min`
+      : `in ${diffHours} hr${diffHours === 1 ? '' : 's'}`
+  }
+  const diffDays = Math.floor(diffHours / 24)
+  const remHours = diffHours % 24
+  return remHours > 0
+    ? `in ${diffDays} day${diffDays === 1 ? '' : 's'} ${remHours} hr`
+    : `in ${diffDays} day${diffDays === 1 ? '' : 's'}`
+}
+
+const getSchedulePreview = (
+  localInput: string,
+  tz: string
+): { valid: boolean; text: string } => {
+  if (!localInput) {
+    return { valid: false, text: 'Choose a date and time above.' }
+  }
+  const parsed = new Date(localInput)
+  if (Number.isNaN(parsed.getTime())) {
+    return { valid: false, text: 'Invalid date or time.' }
+  }
+  const isFuture = parsed.getTime() > Date.now()
+  let formatted: string
+  try {
+    formatted = parsed.toLocaleString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: tz,
+    })
+  } catch {
+    formatted = parsed.toLocaleString()
+  }
+  if (!isFuture) {
+    return {
+      valid: false,
+      text: `${formatted} (${getTimezoneShortLabel(tz)}) is in the past — please pick a future time.`,
+    }
+  }
+  return {
+    valid: true,
+    text: `Will publish on ${formatted} (${getTimezoneShortLabel(tz)}) — ${formatRelativeTime(parsed)}.`,
+  }
+}
+
+const getPresetDateTime = (preset: '15m' | '1h' | 'tom9' | 'tom18'): string => {
+  const d = new Date()
+  if (preset === '15m') {
+    d.setMinutes(d.getMinutes() + 15)
+  } else if (preset === '1h') {
+    d.setHours(d.getHours() + 1)
+  } else if (preset === 'tom9') {
+    d.setDate(d.getDate() + 1)
+    d.setHours(9, 0, 0, 0)
+  } else {
+    d.setDate(d.getDate() + 1)
+    d.setHours(18, 0, 0, 0)
+  }
+  d.setSeconds(0, 0)
+  return toLocalDateTimeInput(d)
+}
 
 type DraftFilter = 'all' | 'draft' | 'scheduled' | 'published' | 'failed'
 
@@ -189,6 +309,7 @@ export default function Review() {
   const [reconnectFlags, setReconnectFlags] = useState<
     Partial<Record<SocialPlatform, boolean>>
   >({})
+  const [copiedField, setCopiedField] = useState<'linkedin' | 'x' | null>(null)
 
   // Delete draft modal
   const [deleteTarget, setDeleteTarget] = useState<GeneratedContent | null>(
@@ -303,6 +424,12 @@ export default function Review() {
   const activeContent = useMemo(
     () => contents.find((c) => c._id === selectedId) ?? null,
     [contents, selectedId]
+  )
+
+  usePageTitle(
+    activeContent
+      ? `Review: ${getProjectName(activeContent)}`
+      : 'Review & Publish'
   )
 
   const filteredContents = useMemo(
@@ -820,6 +947,52 @@ export default function Review() {
     }
   }
 
+  const handleCopyText = async (
+    kind: 'linkedin' | 'x',
+    text: string,
+    label: string
+  ) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedField(kind)
+      pushToast('success', `${label} copied to clipboard!`)
+      window.setTimeout(() => {
+        setCopiedField((prev) => (prev === kind ? null : prev))
+      }, 2000)
+    } catch {
+      pushToast('error', `Could not copy ${label.toLowerCase()} automatically.`)
+    }
+  }
+
+  // Ctrl+S / Cmd+S shortcut to save draft changes
+  const saveShortcutRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    saveShortcutRef.current = () => {
+      if (
+        !activeContent ||
+        saving ||
+        !isDirty ||
+        (!xLocked && xOverLimit) ||
+        selectedPlatforms.length === 0
+      ) {
+        return
+      }
+      void handleSaveChanges()
+    }
+  })
+
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!activeContent) return
+        e.preventDefault()
+        saveShortcutRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [activeContent])
+
   const handleRefreshAll = () => {
     setLoading(true)
     setError(null)
@@ -1289,6 +1462,64 @@ export default function Review() {
                       </div>
                     </div>
 
+                    <div className="copy-actions-strip">
+                      <span className="copy-actions-label">Quick copy</span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          const combined =
+                            hashtags.length > 0
+                              ? `${linkedinCaption.trim()}\n\n${hashtags.join(' ')}`
+                              : linkedinCaption.trim()
+                          void handleCopyText(
+                            'linkedin',
+                            combined,
+                            'LinkedIn post'
+                          )
+                        }}
+                      >
+                        {copiedField === 'linkedin' ? (
+                          <CheckIcon size={13} />
+                        ) : (
+                          <CopyIcon size={13} />
+                        )}
+                        <span>
+                          {copiedField === 'linkedin'
+                            ? 'Copied LinkedIn!'
+                            : 'Copy LinkedIn Post'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          void handleCopyText('x', xPost.trim(), 'X post')
+                        }
+                      >
+                        {copiedField === 'x' ? (
+                          <CheckIcon size={13} />
+                        ) : (
+                          <CopyIcon size={13} />
+                        )}
+                        <span>
+                          {copiedField === 'x' ? 'Copied X!' : 'Copy X Post'}
+                        </span>
+                      </button>
+                      {activeImageUrl && (
+                        <a
+                          href={activeImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          download
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <DownloadIcon size={14} />
+                          <span>Card Image</span>
+                        </a>
+                      )}
+                    </div>
+
                     <div className="editor-action-bar">
                       <span className="form-hint">
                         {activeContent.approved && !isDirty
@@ -1306,11 +1537,13 @@ export default function Review() {
                             (!xLocked && xOverLimit) ||
                             selectedPlatforms.length === 0
                           }
+                          title="Save draft changes (Ctrl+S / Cmd+S)"
                         >
                           {saving && (
                             <span className="spinner" aria-hidden="true" />
                           )}
                           <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                          <kbd className="kbd-hint">Ctrl+S</kbd>
                         </button>
                         <button
                           type="button"
@@ -1509,41 +1742,76 @@ export default function Review() {
                       />
                     )}
 
-                    <div className="schedule-form-grid">
-                      <div className="form-group">
-                        <label
-                          htmlFor="schedule-datetime"
-                          className="form-label"
+                    <div className="form-group">
+                      <span className="form-label">Quick pick</span>
+                      <div className="drafts-filter-row">
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('15m'))}
                         >
-                          Date &amp; time
-                        </label>
-                        <input
-                          id="schedule-datetime"
-                          type="datetime-local"
-                          className="input"
-                          value={scheduleDateTime}
-                          onChange={(e) => setScheduleDateTime(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label htmlFor="schedule-tz" className="form-label">
-                          Timezone
-                        </label>
-                        <select
-                          id="schedule-tz"
-                          className="select"
-                          value={scheduleTimezone}
-                          onChange={(e) => setScheduleTimezone(e.target.value)}
+                          +15 mins
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('1h'))}
                         >
-                          {TIMEZONE_OPTIONS.map((tz) => (
-                            <option key={tz} value={tz}>
-                              {tz}
-                            </option>
-                          ))}
-                        </select>
+                          +1 hour
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('tom9'))}
+                        >
+                          Tomorrow 9:00 AM
+                        </button>
+                        <button
+                          type="button"
+                          className="filter-pill"
+                          onClick={() => setScheduleDateTime(getPresetDateTime('tom18'))}
+                        >
+                          Tomorrow 6:00 PM
+                        </button>
                       </div>
                     </div>
+
+                    <ScheduleDateTimePicker
+                      idPrefix="schedule"
+                      value={scheduleDateTime}
+                      onChange={setScheduleDateTime}
+                    />
+
+                    <div className="form-group" style={{ maxWidth: 420 }}>
+                      <label htmlFor="schedule-tz" className="form-label">
+                        Timezone
+                      </label>
+                      <select
+                        id="schedule-tz"
+                        className="select"
+                        value={scheduleTimezone}
+                        onChange={(e) => setScheduleTimezone(e.target.value)}
+                      >
+                        {TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {(() => {
+                      const preview = getSchedulePreview(
+                        scheduleDateTime,
+                        scheduleTimezone
+                      )
+                      return (
+                        <AlertBanner
+                          variant={preview.valid ? 'info' : 'warning'}
+                          message={preview.text}
+                        />
+                      )
+                    })()}
 
                     <div className="form-group">
                       <span className="form-label">Platforms to schedule</span>
@@ -1657,7 +1925,7 @@ export default function Review() {
                             <div className="queue-item-time">
                               {formatDateTime(job.scheduledFor, job.timezone)}{' '}
                               <span className="queue-item-tz">
-                                ({job.timezone})
+                                ({getTimezoneShortLabel(job.timezone)})
                               </span>
                             </div>
                             <p className="queue-item-snippet">
@@ -1751,38 +2019,39 @@ export default function Review() {
             gap: 'var(--space-4)',
           }}
         >
-          <div className="schedule-form-grid">
-            <div className="form-group">
-              <label htmlFor="edit-job-dt" className="form-label">
-                Date &amp; time
-              </label>
-              <input
-                id="edit-job-dt"
-                type="datetime-local"
-                className="input"
-                value={editDateTime}
-                onChange={(e) => setEditDateTime(e.target.value)}
-              />
-            </div>
+          <ScheduleDateTimePicker
+            idPrefix="edit-job"
+            value={editDateTime}
+            onChange={setEditDateTime}
+          />
 
-            <div className="form-group">
-              <label htmlFor="edit-job-tz" className="form-label">
-                Timezone
-              </label>
-              <select
-                id="edit-job-tz"
-                className="select"
-                value={editTimezone}
-                onChange={(e) => setEditTimezone(e.target.value)}
-              >
-                {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="form-group">
+            <label htmlFor="edit-job-tz" className="form-label">
+              Timezone
+            </label>
+            <select
+              id="edit-job-tz"
+              className="select"
+              value={editTimezone}
+              onChange={(e) => setEditTimezone(e.target.value)}
+            >
+              {TIMEZONE_OPTIONS.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {(() => {
+            const preview = getSchedulePreview(editDateTime, editTimezone)
+            return (
+              <AlertBanner
+                variant={preview.valid ? 'info' : 'warning'}
+                message={preview.text}
+              />
+            )
+          })()}
 
           <div className="form-group">
             <span className="form-label">Platforms</span>
