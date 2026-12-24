@@ -3,6 +3,7 @@
 @import './styles/layouts.css';
 @import './styles/public.css';
 @import './styles/workspace.css';
+@import './styles/review.css';
 
 *,
 *::before,
