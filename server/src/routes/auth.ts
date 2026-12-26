@@ -7,19 +7,65 @@ import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+const isValidEmail = (email: string): boolean => {
+  if (!email || email.length > 254 || email.includes("..")) return false;
+  if (!EMAIL_REGEX.test(email)) return false;
+  const domain = email.split("@")[1] ?? "";
+  const tld = domain.split(".").pop() ?? "";
+  return tld.length >= 2 && /^[a-zA-Z]+$/.test(tld);
+};
+
 // Register API
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body ?? {};
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please provide name, email and password",
       });
     }
 
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 80 || !/[a-zA-Z]/.test(trimmedName)) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name must be 2–80 characters and contain letters",
+      });
+    }
+
     const normalizedEmail = email.toLowerCase().trim();
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be between 8 and 72 characters",
+      });
+    }
+
+    if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must include at least one letter and one number",
+      });
+    }
 
     const existingUser = await User.findOne({
       email: normalizedEmail,
@@ -35,7 +81,7 @@ router.post("/register", async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const newUser = new User({
-      name,
+      name: trimmedName,
       email: normalizedEmail,
       password: hashedPassword,
     });
@@ -64,17 +110,30 @@ router.post("/register", async (req, res) => {
 // Login API
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Please provide email and password",
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
     const user = await User.findOne({
-      email: email.toLowerCase().trim(),
+      email: normalizedEmail,
     });
 
     if (!user) {

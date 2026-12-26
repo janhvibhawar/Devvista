@@ -23,12 +23,17 @@ interface IUser {
   lastGenerationDate: string | null;
 }
 
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
 const userSchema = new mongoose.Schema<IUser>(
   {
     name: {
       type: String,
       required: true,
       trim: true,
+      minlength: 2,
+      maxlength: 80,
     },
 
     email: {
@@ -37,6 +42,8 @@ const userSchema = new mongoose.Schema<IUser>(
       unique: true,
       lowercase: true,
       trim: true,
+      maxlength: 254,
+      match: [EMAIL_REGEX, "Please provide a valid email address"],
     },
 
     password: {

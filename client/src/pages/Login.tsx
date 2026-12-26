@@ -7,6 +7,10 @@ import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
+import {
+  validateEmail,
+  validateLoginPassword,
+} from '../utils/validation.ts'
 
 export default function Login() {
   usePageTitle('Sign In')
@@ -19,6 +23,10 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string | null
+    password?: string | null
+  }>({})
 
   const redirectTo =
     (location.state as { from?: string } | null)?.from || '/dashboard'
@@ -27,14 +35,17 @@ export default function Login() {
     e.preventDefault()
     setError(null)
 
-    if (!email.trim() || !password) {
-      setError('Please enter both your email and password.')
+    const emailErr = validateEmail(email)
+    const passwordErr = validateLoginPassword(password)
+    setFieldErrors({ email: emailErr, password: passwordErr })
+
+    if (emailErr || passwordErr) {
       return
     }
 
     setSubmitting(true)
     try {
-      await login(email.trim(), password)
+      await login(email.trim().toLowerCase(), password)
       pushToast('success', 'Welcome back to DevVista!')
       navigate(redirectTo, { replace: true })
     } catch (err) {
@@ -106,13 +117,34 @@ export default function Login() {
                 <input
                   id="login-email"
                   type="email"
-                  className="input"
+                  className={`input${fieldErrors.email ? ' is-invalid' : ''}`}
                   placeholder="you@example.com"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        email: validateEmail(e.target.value),
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      email: validateEmail(email),
+                    }))
+                  }
                   required
                 />
+                {fieldErrors.email && (
+                  <span id="login-email-error" className="form-error">
+                    {fieldErrors.email}
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
@@ -122,13 +154,34 @@ export default function Login() {
                 <input
                   id="login-password"
                   type="password"
-                  className="input"
+                  className={`input${fieldErrors.password ? ' is-invalid' : ''}`}
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    if (fieldErrors.password) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        password: validateLoginPassword(e.target.value),
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      password: validateLoginPassword(password),
+                    }))
+                  }
                   required
                 />
+                {fieldErrors.password && (
+                  <span id="login-password-error" className="form-error">
+                    {fieldErrors.password}
+                  </span>
+                )}
               </div>
 
               <button
