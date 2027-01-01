@@ -71,6 +71,7 @@ export default function Projects() {
 
   // GitHub repos state
   const [repos, setRepos] = useState<GitHubRepo[]>([])
+  const [privateAccessEnabled, setPrivateAccessEnabled] = useState(false)
   const [loadingRepos, setLoadingRepos] = useState(false)
   const [reposLoaded, setReposLoaded] = useState(false)
   const [reposError, setReposError] = useState<string | null>(null)
@@ -142,6 +143,7 @@ export default function Projects() {
         const res = await fetchGithubRepositories()
         if (!active) return
         setRepos(res.repositories ?? [])
+        setPrivateAccessEnabled(Boolean(res.privateAccessEnabled))
         setReposLoaded(true)
         setReposError(null)
       } catch (err) {
@@ -630,6 +632,21 @@ export default function Projects() {
                 action={
                   <Link to="/connect" className="btn btn-primary btn-sm">
                     Connect GitHub
+                  </Link>
+                }
+              />
+            </div>
+          )}
+
+          {user?.isGithubConnected && reposLoaded && !privateAccessEnabled && (
+            <div style={{ marginBottom: 'var(--space-5)' }}>
+              <AlertBanner
+                variant="info"
+                title="Public repositories only"
+                message="Your private repositories are hidden by default for privacy. Approve private access anytime from Connect Accounts."
+                action={
+                  <Link to="/connect" className="btn btn-secondary btn-sm">
+                    Manage Access
                   </Link>
                 }
               />

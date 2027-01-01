@@ -4,6 +4,7 @@ import { ApiError, resolveAssetUrl } from '../api/client.ts'
 import {
   fetchConnectedAccounts,
   fetchContents,
+  fetchGithubContributions,
   fetchMyProfileSettings,
   fetchPostingPreferences,
   fetchProjects,
@@ -12,6 +13,8 @@ import {
 } from '../api/endpoints.ts'
 import { AlertBanner } from '../components/AlertBanner.tsx'
 import { AppLayout } from '../components/AppLayout.tsx'
+import { ContributionGraph } from '../components/ContributionGraph.tsx'
+import { DashboardSkeleton } from '../components/DashboardSkeleton.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
 import {
   ArrowRightIcon,
@@ -25,13 +28,13 @@ import {
   SparklesIcon,
   XPlatformIcon,
 } from '../components/Icons.tsx'
-import { LoadingState } from '../components/LoadingState.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type {
+  ContributionsResponse,
   GeneratedContent,
   PostingMode,
   PostingPreferences,
@@ -94,6 +97,12 @@ export default function Dashboard() {
   const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>([])
   const [hideCompletedChecklist, setHideCompletedChecklist] = useState(false)
 
+  // GitHub Contribution Graph state (loaded independently so Dashboard paints fast)
+  const [contributions, setContributions] =
+    useState<ContributionsResponse | null>(null)
+  const [loadingContrib, setLoadingContrib] = useState(true)
+  const [contribTick, setContribTick] = useState(0)
+
   // Preferences form state
   const [savedPrefs, setSavedPrefs] = useState<PostingPreferences>({
     postingMode: 'manual',
@@ -155,6 +164,33 @@ export default function Dashboard() {
       active = false
     }
   }, [retryTick])
+
+  useEffect(() => {
+    let active = true
+
+    const run = async () => {
+      try {
+        const res = await fetchGithubContributions()
+        if (!active) return
+        setContributions(res)
+      } catch {
+        if (!active) return
+        setContributions(null)
+      } finally {
+        if (active) setLoadingContrib(false)
+      }
+    }
+
+    void run()
+    return () => {
+      active = false
+    }
+  }, [contribTick])
+
+  const handleRefreshContributions = () => {
+    setLoadingContrib(true)
+    setContribTick((t) => t + 1)
+  }
 
   const stats = useMemo(() => {
     const connectedCount =
@@ -343,7 +379,7 @@ export default function Dashboard() {
       )}
 
       {loading ? (
-        <LoadingState label="Loading your workspace..." />
+        <DashboardSkeleton />
       ) : (
         <>
           {/* Guided Onboarding Checklist */}
@@ -450,16 +486,35 @@ export default function Dashboard() {
               <span className="kpi-sub">Saved AI posts &amp; cards</span>
             </div>
             <div className="card kpi-card">
-              <span className="kpi-label">Upcoming Queue</span>
+              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Upcoming Queue
+                <span
+                  className={`status-beacon ${stats.scheduledCount > 0 ? 'is-active' : 'is-idle'}`}
+                  aria-hidden="true"
+                />
+              </span>
               <span className="kpi-value">{stats.scheduledCount}</span>
               <span className="kpi-sub">Pending scheduled posts</span>
             </div>
             <div className="card kpi-card">
-              <span className="kpi-label">Published Posts</span>
+              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                Published Posts
+                <span
+                  className={`status-beacon ${stats.publishedCount > 0 ? 'is-live' : 'is-idle'}`}
+                  aria-hidden="true"
+                />
+              </span>
               <span className="kpi-value">{stats.publishedCount}</span>
               <span className="kpi-sub">Live on LinkedIn or X</span>
             </div>
           </section>
+
+          {/* Interactive GitHub Contribution Graph */}
+          <ContributionGraph
+            data={contributions}
+            loading={loadingContrib}
+            onRefresh={handleRefreshContributions}
+          />
 
           {/* Top Grid: Posting Mode + Connected Accounts */}
           <div className="dashboard-grid">

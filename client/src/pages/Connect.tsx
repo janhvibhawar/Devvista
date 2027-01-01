@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import {
   buildOAuthLoginUrl,
+  disconnectGithub,
   disconnectLinkedin,
   disconnectX,
   fetchLinkedinStatus,
@@ -22,7 +23,7 @@ import {
   RefreshIcon,
   XPlatformIcon,
 } from '../components/Icons.tsx'
-import { LoadingState } from '../components/LoadingState.tsx'
+import { SkeletonGrid } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
@@ -72,12 +73,19 @@ export default function Connect() {
 
     if (connected) {
       const label = formatPlatform(connected)
+      const privateAccess = searchParams.get('privateAccess')
+      const scopeNote =
+        connected === 'github'
+          ? privateAccess === 'true'
+            ? ' (Public + Private repositories approved)'
+            : ' (Public repositories only)'
+          : ''
       return {
         variant: 'success',
         title: `${label} connected`,
         message: handle
-          ? `${label} account (${handle}) is now connected to DevVista.`
-          : `${label} account is now connected to DevVista.`,
+          ? `${label} account (${handle}) is now connected to DevVista${scopeNote}.`
+          : `${label} account is now connected to DevVista${scopeNote}.`,
       }
     }
     if (oauthError) {
@@ -112,9 +120,12 @@ export default function Connect() {
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [copiedUrl, setCopiedUrl] = useState(false)
 
+  // Explicit opt-in consent checkbox for GitHub private repos (unchecked by default)
+  const [allowPrivateRepos, setAllowPrivateRepos] = useState(false)
+
   // Disconnect confirmation modal
   const [disconnectTarget, setDisconnectTarget] = useState<
-    'linkedin' | 'x' | null
+    'github' | 'linkedin' | 'x' | null
   >(null)
   const [disconnecting, setDisconnecting] = useState(false)
 
@@ -215,8 +226,11 @@ export default function Connect() {
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams, pushToast, oauthBanner])
 
-  const openOAuthTab = (platform: 'github' | 'linkedin' | 'x') => {
-    const url = buildOAuthLoginUrl(platform)
+  const openOAuthTab = (
+    platform: 'github' | 'linkedin' | 'x',
+    includePrivate = false
+  ) => {
+    const url = buildOAuthLoginUrl(platform, { includePrivate })
     if (!url) {
       pushToast('error', 'Please sign in again before connecting an account.')
       return
@@ -228,7 +242,12 @@ export default function Connect() {
     if (!disconnectTarget) return
     setDisconnecting(true)
     try {
-      if (disconnectTarget === 'linkedin') {
+      if (disconnectTarget === 'github') {
+        await disconnectGithub()
+        await refreshUser()
+        setAllowPrivateRepos(false)
+        pushToast('success', 'GitHub account disconnected.')
+      } else if (disconnectTarget === 'linkedin') {
         await disconnectLinkedin()
         setLinkedin({
           success: true,
@@ -372,7 +391,7 @@ export default function Connect() {
       )}
 
       {loading ? (
-        <LoadingState label="Checking connected accounts..." />
+        <SkeletonGrid count={3} />
       ) : (
         <>
           {/* OAuth Cards */}
@@ -405,25 +424,77 @@ export default function Connect() {
                     : 'Not linked yet'}
                 </span>
                 <span>
-                  <strong>Scopes:</strong> read:user, repo
+                  <strong>Repo access:</strong>{' '}
+                  {user?.isGithubConnected
+                    ? user.githubPrivateReposApproved
+                      ? 'Public + Private (Approved)'
+                      : 'Public repositories only'
+                    : allowPrivateRepos
+                      ? 'Public + Private (Opt-in)'
+                      : 'Public repositories only (default)'}
                 </span>
               </div>
+
+              <label
+                className={`platform-check${allowPrivateRepos ? ' is-selected' : ''}`}
+                style={{
+                  alignItems: 'flex-start',
+                  fontSize: 'var(--text-xs)',
+                  lineHeight: 1.45,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={allowPrivateRepos}
+                  onChange={(e) => setAllowPrivateRepos(e.target.checked)}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  <strong>Also allow private repositories</strong>
+                  <span
+                    style={{
+                      display: 'block',
+                      color: 'var(--text-muted)',
+                      fontWeight: 400,
+                      marginTop: 2,
+                    }}
+                  >
+                    Private repos never appear on your public profile and full
+                    source code is never sent to AI.
+                  </span>
+                </span>
+              </label>
 
               <div className="connect-card-actions">
                 <button
                   type="button"
                   className={`btn btn-sm ${user?.isGithubConnected ? 'btn-secondary' : 'btn-primary'}`}
-                  onClick={() => openOAuthTab('github')}
+                  onClick={() => openOAuthTab('github', allowPrivateRepos)}
                 >
                   <ExternalLinkIcon size={14} />
                   <span>
-                    {user?.isGithubConnected ? 'Reconnect GitHub' : 'Connect GitHub'}
+                    {user?.isGithubConnected
+                      ? allowPrivateRepos
+                        ? 'Approve Private Access'
+                        : 'Switch to Public Only'
+                      : allowPrivateRepos
+                        ? 'Connect (Public + Private)'
+                        : 'Connect (Public Only)'}
                   </span>
                 </button>
                 {user?.isGithubConnected && (
-                  <Link to="/projects" className="btn btn-ghost btn-sm">
-                    Browse repos
-                  </Link>
+                  <>
+                    <Link to="/projects" className="btn btn-ghost btn-sm">
+                      Browse repos
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline btn-sm"
+                      onClick={() => setDisconnectTarget('github')}
+                    >
+                      Disconnect
+                    </button>
+                  </>
                 )}
               </div>
             </article>
@@ -678,7 +749,7 @@ export default function Connect() {
       {/* Confirm Disconnect Modal */}
       <Modal
         open={Boolean(disconnectTarget)}
-        title={`Disconnect ${disconnectTarget === 'linkedin' ? 'LinkedIn' : 'X'}?`}
+        title={`Disconnect ${disconnectTarget === 'github' ? 'GitHub' : disconnectTarget === 'linkedin' ? 'LinkedIn' : 'X'}?`}
         onClose={() => {
           if (!disconnecting) setDisconnectTarget(null)
         }}
@@ -706,10 +777,16 @@ export default function Connect() {
         <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
           This will delete the stored encrypted OAuth tokens for{' '}
           <strong>
-            {disconnectTarget === 'linkedin' ? 'LinkedIn' : 'X'}
+            {disconnectTarget === 'github'
+              ? 'GitHub'
+              : disconnectTarget === 'linkedin'
+                ? 'LinkedIn'
+                : 'X'}
           </strong>
-          . Scheduled posts targeting this platform will fail until you
-          reconnect.
+          .{' '}
+          {disconnectTarget === 'github'
+            ? 'You can reconnect anytime with public-only or private repo access.'
+            : 'Scheduled posts targeting this platform will fail until you reconnect.'}
         </p>
       </Modal>
     </AppLayout>

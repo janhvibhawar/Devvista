@@ -9,15 +9,37 @@ import {
   LinkIcon,
   LogOutIcon,
   MenuIcon,
+  PanelLeftIcon,
   SparklesIcon,
   XIcon,
 } from './Icons.tsx'
 import { ThemeToggle } from './ThemeToggle.tsx'
 
+const SIDEBAR_STORAGE_KEY = 'devvista_sidebar_collapsed'
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
 
   const handleLogout = () => {
     logout()
@@ -36,7 +58,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const closeSidebar = () => setSidebarOpen(false)
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${collapsed ? ' is-sidebar-collapsed' : ''}`}>
       <div
         className={`sidebar-backdrop${sidebarOpen ? ' is-open' : ''}`}
         onClick={closeSidebar}
@@ -49,8 +71,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <span className="brand-mark">
               <BrandLogoIcon size={18} />
             </span>
-            <span>DevVista</span>
+            <span className="sidebar-brand-text">DevVista</span>
           </Link>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <PanelLeftIcon size={15} />
+          </button>
           <button
             type="button"
             className="sidebar-close-btn"
@@ -66,6 +97,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <NavLink
             to="/dashboard"
             className="sidebar-link"
+            title="Dashboard"
             onClick={closeSidebar}
           >
             <HomeIcon size={18} />
@@ -74,6 +106,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <NavLink
             to="/connect"
             className="sidebar-link"
+            title="Connect Accounts"
             onClick={closeSidebar}
           >
             <LinkIcon size={18} />
@@ -82,18 +115,30 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <NavLink
             to="/projects"
             className="sidebar-link"
+            title="My Projects"
             onClick={closeSidebar}
           >
             <FolderGitIcon size={18} />
             <span>My Projects</span>
           </NavLink>
-          <NavLink to="/review" className="sidebar-link" onClick={closeSidebar}>
+          <NavLink
+            to="/review"
+            className="sidebar-link"
+            title="Review & Publish"
+            onClick={closeSidebar}
+          >
             <SparklesIcon size={18} />
             <span>Review &amp; Publish</span>
           </NavLink>
 
           <div className="sidebar-section-label">Showcase</div>
-          <NavLink to="/" end className="sidebar-link" onClick={closeSidebar}>
+          <NavLink
+            to="/"
+            end
+            className="sidebar-link"
+            title="Public Home"
+            onClick={closeSidebar}
+          >
             <GlobeIcon size={18} />
             <span>Public Home</span>
           </NavLink>
@@ -101,6 +146,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <NavLink
               to={`/profile/${user.githubUsername}`}
               className="sidebar-link"
+              title="My Public Profile"
               onClick={closeSidebar}
             >
               <GlobeIcon size={18} />
@@ -119,16 +165,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="user-email">{user?.email ?? ''}</div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <div
+            className="sidebar-footer-actions"
+            style={{ display: 'flex', gap: 'var(--space-2)' }}
+          >
             <ThemeToggle compact />
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              style={{ flex: 1 }}
+              style={{ flex: collapsed ? undefined : 1 }}
               onClick={handleLogout}
+              title="Sign out"
+              aria-label="Sign out"
             >
               <LogOutIcon size={15} />
-              <span>Sign out</span>
+              <span className="sidebar-signout-label">Sign out</span>
             </button>
           </div>
         </div>

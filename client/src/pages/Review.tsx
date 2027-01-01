@@ -42,10 +42,12 @@ import {
   XIcon,
   XPlatformIcon,
 } from '../components/Icons.tsx'
-import { LoadingState } from '../components/LoadingState.tsx'
+import { SkeletonGrid } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
+import { PostPreview } from '../components/PostPreview.tsx'
 import { ScheduleDateTimePicker } from '../components/ScheduleDateTimePicker.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
+import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
 import type {
@@ -269,7 +271,9 @@ const matchesFilter = (item: GeneratedContent, filter: DraftFilter): boolean => 
 }
 
 export default function Review() {
+  const { user } = useAuth()
   const { pushToast } = useToast()
+  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('edit')
   const [searchParams, setSearchParams] = useSearchParams()
   const initialContentIdRef = useRef<string | null>(
     searchParams.get('contentId')
@@ -1058,7 +1062,7 @@ export default function Review() {
       )}
 
       {loading ? (
-        <LoadingState label="Loading drafts and schedule queue..." />
+        <SkeletonGrid count={3} withImage />
       ) : contents.length === 0 ? (
         <EmptyState
           icon={<SparklesIcon size={24} />}
@@ -1301,19 +1305,59 @@ export default function Review() {
                   </div>
                 </section>
 
-                {/* Copy Editor */}
+                {/* Copy Editor + Live Social Preview */}
                 <section className="card">
                   <div className="card-header">
                     <div>
-                      <h2 className="card-title">Edit post copy &amp; hashtags</h2>
+                      <h2 className="card-title">
+                        {editorMode === 'preview'
+                          ? 'Live LinkedIn & X preview'
+                          : 'Edit post copy & hashtags'}
+                      </h2>
                       <p className="card-subtitle">
-                        Tailor your summary, LinkedIn caption, and concise X
-                        post. Saving any change resets approval in manual mode.
+                        {editorMode === 'preview'
+                          ? 'See how your real caption, hashtags, and project card look before publishing.'
+                          : 'Tailor your summary, LinkedIn caption, and concise X post. Saving any change resets approval in manual mode.'}
                       </p>
                     </div>
-                    {isDirty && (
-                      <span className="badge badge-warning">Unsaved changes</span>
-                    )}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      {isDirty && (
+                        <span className="badge badge-warning">
+                          Unsaved changes
+                        </span>
+                      )}
+                      <div
+                        className="editor-mode-tabs"
+                        role="tablist"
+                        aria-label="Editor view mode"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorMode === 'edit'}
+                          className={`editor-mode-tab${editorMode === 'edit' ? ' is-active' : ''}`}
+                          onClick={() => setEditorMode('edit')}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorMode === 'preview'}
+                          className={`editor-mode-tab${editorMode === 'preview' ? ' is-active' : ''}`}
+                          onClick={() => setEditorMode('preview')}
+                        >
+                          Live Preview
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
                   <div
@@ -1324,6 +1368,19 @@ export default function Review() {
                       gap: 'var(--space-5)',
                     }}
                   >
+                    {editorMode === 'preview' ? (
+                      <PostPreview
+                        authorName={user?.name ?? 'Developer'}
+                        authorHandle={user?.githubUsername ?? 'developer'}
+                        linkedinCaption={linkedinCaption}
+                        xPost={xPost}
+                        hashtags={hashtags}
+                        imageUrl={activeImageUrl}
+                        projectName={getProjectName(activeContent)}
+                        repoUrl={getProjectObj(activeContent)?.url ?? null}
+                      />
+                    ) : (
+                      <>
                     <div className="form-group">
                       <label htmlFor="review-summary" className="form-label">
                         Project summary
@@ -1356,6 +1413,63 @@ export default function Review() {
                         disabled={liLocked}
                         onChange={(e) => setLinkedinCaption(e.target.value)}
                       />
+                      {!liLocked && (
+                        <div className="polish-strip" aria-label="Quick post polish tools">
+                          <span className="polish-strip-label">Polish:</span>
+                          <button
+                            type="button"
+                            className="polish-chip"
+                            onClick={() => {
+                              const proj = getProjectObj(activeContent)
+                              const projName = proj?.name ?? 'this project'
+                              const langNote = proj?.language
+                                ? ` with ${proj.language}`
+                                : ''
+                              const hook = `Just shipped a major milestone on ${projName}${langNote} — here's what I built and learned:`
+                              if (!linkedinCaption.trim().startsWith(hook)) {
+                                setLinkedinCaption(
+                                  `${hook}\n\n${linkedinCaption.trim()}`
+                                )
+                                pushToast('info', 'Opening hook added!')
+                              }
+                            }}
+                          >
+                            + Add Hook
+                          </button>
+                          <button
+                            type="button"
+                            className="polish-chip"
+                            onClick={() => {
+                              const repoUrl = getProjectObj(activeContent)?.url
+                              const cta = repoUrl
+                                ? `\n\nCheck out the code on GitHub: ${repoUrl}\n\nWhat would you improve or build next? Would love your feedback!`
+                                : `\n\nWhat would you improve or build next? Would love your feedback!`
+                              if (!linkedinCaption.includes('Would love your feedback')) {
+                                setLinkedinCaption(
+                                  `${linkedinCaption.trim()}${cta}`
+                                )
+                                pushToast('info', 'Call-to-action added!')
+                              }
+                            }}
+                          >
+                            + Add CTA
+                          </button>
+                          <button
+                            type="button"
+                            className="polish-chip"
+                            onClick={() => {
+                              const formatted = linkedinCaption
+                                .replace(/\s+/g, ' ')
+                                .trim()
+                                .replace(/([.!?])\s+(?=[A-Z])/g, '$1\n\n')
+                              setLinkedinCaption(formatted)
+                              pushToast('info', 'Spacing formatted for readability!')
+                            }}
+                          >
+                            + Clean Spacing
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="form-group">
@@ -1461,6 +1575,8 @@ export default function Review() {
                         </label>
                       </div>
                     </div>
+                      </>
+                    )}
 
                     <div className="copy-actions-strip">
                       <span className="copy-actions-label">Quick copy</span>

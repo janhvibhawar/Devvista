@@ -26,6 +26,8 @@ export interface AuthUser {
   email: string
   githubUsername?: string | null
   isGithubConnected?: boolean
+  githubPrivateReposApproved?: boolean
+  githubOAuthScope?: string | null
 }
 
 export interface RegisterResponse extends ApiBaseResponse {
@@ -70,6 +72,7 @@ export interface GitHubRepo {
 
 export interface GitHubReposResponse extends ApiBaseResponse {
   count: number
+  privateAccessEnabled?: boolean
   repositories: GitHubRepo[]
 }
 
@@ -310,4 +313,23 @@ export interface PublicDeveloperDetailResponse extends ApiBaseResponse {
     projectCount: number
   }
   projects: PublicProject[]
+}
+
+export interface ForgotPasswordResponse extends ApiBaseResponse {
+  emailDeliveryConfigured?: boolean
+  emailSent?: boolean
+}
+
+export interface ContributionDay {
+  date: string
+  count: number
+  weekday: number
+}
+
+export interface ContributionsResponse extends ApiBaseResponse {
+  connected: boolean
+  source: 'github_graphql' | 'cached_commits'
+  githubUsername: string | null
+  totalContributions: number
+  weeks: ContributionDay[][]
 }

@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { AlertBanner } from '../components/AlertBanner.tsx'
-import { CheckIcon, SparklesIcon } from '../components/Icons.tsx'
-import { PublicLayout } from '../components/PublicLayout.tsx'
+import { AuthVisualPanel } from '../components/AuthVisualPanel.tsx'
+import { ArrowLeftIcon } from '../components/Icons.tsx'
+import { PasswordInput } from '../components/PasswordInput.tsx'
+import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
@@ -39,9 +41,7 @@ export default function Login() {
     const passwordErr = validateLoginPassword(password)
     setFieldErrors({ email: emailErr, password: passwordErr })
 
-    if (emailErr || passwordErr) {
-      return
-    }
+    if (emailErr || passwordErr) return
 
     setSubmitting(true)
     try {
@@ -60,146 +60,130 @@ export default function Login() {
   }
 
   return (
-    <PublicLayout>
-      <div className="auth-page">
-        <div className="auth-split">
-          <aside className="auth-showcase">
-            <div>
-              <span className="auth-showcase-eyebrow">
-                <SparklesIcon size={13} />
-                GitHub → AI → LinkedIn &amp; X
-              </span>
-              <h1>Showcase real engineering work effortlessly.</h1>
-              <p>
-                Connect your repositories, generate tailored social posts and
-                branded project cards, schedule releases, and publish a clean
-                recruiter-ready developer portfolio.
-              </p>
-            </div>
+    <div className="auth-split-shell">
+      <AuthVisualPanel
+        headline="Turn daily commits into a standout online presence."
+        copy="Connect GitHub, generate tailored LinkedIn & X updates with branded project cards, schedule releases, and showcase your real engineering work."
+      />
 
-            <ul className="auth-feature-list">
-              <li className="auth-feature-item">
-                <span className="auth-feature-check">
-                  <CheckIcon size={12} />
-                </span>
-                <span>Grounded in real GitHub commits &amp; languages</span>
-              </li>
-              <li className="auth-feature-item">
-                <span className="auth-feature-check">
-                  <CheckIcon size={12} />
-                </span>
-                <span>Manual review &amp; optional automatic publishing</span>
-              </li>
-              <li className="auth-feature-item">
-                <span className="auth-feature-check">
-                  <CheckIcon size={12} />
-                </span>
-                <span>Server-side scheduling for LinkedIn &amp; X</span>
-              </li>
-            </ul>
-          </aside>
+      <main className="auth-form-side">
+        <div className="auth-form-topbar">
+          <Link to="/" className="auth-back-link">
+            <ArrowLeftIcon size={15} />
+            <span>Back to Explore</span>
+          </Link>
+          <ThemeToggle compact />
+        </div>
 
-          <section className="auth-form-panel">
-            <div>
-              <h2 className="auth-form-title">Sign in</h2>
-              <p className="auth-form-subtitle">
-                Access your DevVista workspace and drafts.
-              </p>
-            </div>
+        <div className="auth-form-container">
+          <div>
+            <h2 className="auth-heading">Welcome back</h2>
+            <p className="auth-subheading">
+              Sign in to manage your projects, drafts, and scheduled posts.
+            </p>
+          </div>
 
-            {error && <AlertBanner variant="error" message={error} />}
+          {error && <AlertBanner variant="error" message={error} />}
 
-            <form className="auth-form" onSubmit={handleSubmit} noValidate>
-              <div className="form-group">
-                <label htmlFor="login-email" className="form-label">
-                  Email address
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  className={`input${fieldErrors.email ? ' is-invalid' : ''}`}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  value={email}
-                  aria-invalid={Boolean(fieldErrors.email)}
-                  aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    if (fieldErrors.email) {
-                      setFieldErrors((prev) => ({
-                        ...prev,
-                        email: validateEmail(e.target.value),
-                      }))
-                    }
-                  }}
-                  onBlur={() =>
+          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+            <div className="form-group">
+              <label htmlFor="login-email" className="form-label">
+                Email address
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                className={`input${fieldErrors.email ? ' is-invalid' : ''}`}
+                placeholder="you@example.com"
+                autoComplete="email"
+                value={email}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  if (fieldErrors.email) {
                     setFieldErrors((prev) => ({
                       ...prev,
-                      email: validateEmail(email),
+                      email: validateEmail(e.target.value),
                     }))
                   }
-                  required
-                />
-                {fieldErrors.email && (
-                  <span id="login-email-error" className="form-error">
-                    {fieldErrors.email}
-                  </span>
-                )}
-              </div>
+                }}
+                onBlur={() =>
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    email: validateEmail(email),
+                  }))
+                }
+                required
+              />
+              {fieldErrors.email && (
+                <span id="login-email-error" className="form-error">
+                  {fieldErrors.email}
+                </span>
+              )}
+            </div>
 
-              <div className="form-group">
+            <div className="form-group">
+              <div className="auth-label-row">
                 <label htmlFor="login-password" className="form-label">
                   Password
                 </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  className={`input${fieldErrors.password ? ' is-invalid' : ''}`}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  value={password}
-                  aria-invalid={Boolean(fieldErrors.password)}
-                  aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    if (fieldErrors.password) {
-                      setFieldErrors((prev) => ({
-                        ...prev,
-                        password: validateLoginPassword(e.target.value),
-                      }))
-                    }
-                  }}
-                  onBlur={() =>
+                <Link to="/forgot-password" className="auth-inline-link">
+                  Forgot password?
+                </Link>
+              </div>
+              <PasswordInput
+                id="login-password"
+                value={password}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                invalid={Boolean(fieldErrors.password)}
+                describedBy={
+                  fieldErrors.password ? 'login-password-error' : undefined
+                }
+                onChange={(next) => {
+                  setPassword(next)
+                  if (fieldErrors.password) {
                     setFieldErrors((prev) => ({
                       ...prev,
-                      password: validateLoginPassword(password),
+                      password: validateLoginPassword(next),
                     }))
                   }
-                  required
-                />
-                {fieldErrors.password && (
-                  <span id="login-password-error" className="form-error">
-                    {fieldErrors.password}
-                  </span>
-                )}
-              </div>
+                }}
+                onBlur={() =>
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    password: validateLoginPassword(password),
+                  }))
+                }
+                required
+              />
+              {fieldErrors.password && (
+                <span id="login-password-error" className="form-error">
+                  {fieldErrors.password}
+                </span>
+              )}
+            </div>
 
-              <button
-                type="submit"
-                className="btn btn-primary btn-lg btn-full"
-                disabled={submitting}
-              >
-                {submitting && <span className="spinner" aria-hidden="true" />}
-                <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
-              </button>
-            </form>
+            <button
+              type="submit"
+              className="btn btn-primary btn-lg btn-full"
+              disabled={submitting}
+            >
+              {submitting && <span className="spinner" aria-hidden="true" />}
+              <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
+            </button>
+          </form>
 
-            <p className="auth-footer-text">
-              New to DevVista? <Link to="/register">Create an account</Link>
-            </p>
-          </section>
+          <p className="auth-form-footer">
+            Don&apos;t have an account? <Link to="/register">Create one</Link>
+          </p>
         </div>
-      </div>
-    </PublicLayout>
+
+        <div className="auth-form-bottom-note">
+          Protected with bcrypt hashing &amp; JWT authentication
+        </div>
+      </main>
+    </div>
   )
 }

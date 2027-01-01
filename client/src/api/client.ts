@@ -115,7 +115,13 @@ export const apiFetch = async <T>(
         ? data.message
         : `Request failed with status ${response.status}`
 
-    if (response.status === 401 && auth && onUnauthorized) {
+    const isThirdPartyReconnect = data?.reconnectRequired === true
+    if (
+      response.status === 401 &&
+      auth &&
+      onUnauthorized &&
+      !isThirdPartyReconnect
+    ) {
       onUnauthorized()
     }
 
@@ -151,7 +157,8 @@ export const apiUpload = async <T>(
         ? data.message
         : `Upload failed with status ${response.status}`
 
-    if (response.status === 401 && onUnauthorized) {
+    const isThirdPartyReconnect = data?.reconnectRequired === true
+    if (response.status === 401 && onUnauthorized && !isThirdPartyReconnect) {
       onUnauthorized()
     }
 
