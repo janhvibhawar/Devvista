@@ -8,11 +8,14 @@ import jwt from "jsonwebtoken";
 import { randomBytes } from "node:crypto";
 
 import User from "../models/User.js";
+import Project from "../models/Project.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import {
   GitHubApiError,
   fetchRepositoryActivity,
+  fetchUserContributions,
   getUserGithubAccessToken,
+  type ContributionDay,
 } from "../services/githubService.js";
 import { redirectToConnect } from "../utils/oauthHelpers.js";
 
@@ -129,17 +132,28 @@ router.get("/login", (req: Request, res: Response) => {
     return res.redirect(`${parsedCallback.origin}${req.originalUrl}`);
   }
 
+  // Public repositories ONLY by default; private repos require explicit user opt-in
+  const includePrivate = req.query.includePrivate === "true";
+  const requestedMode = includePrivate ? "private" : "public";
+  const requestedScope = includePrivate
+    ? "read:user repo"
+    : "read:user public_repo";
+
   // Generate a random OAuth state
   const state = randomBytes(32).toString("hex");
 
-  // Store state and DevVista user ID in a signed HTTP-only cookie
-  res.cookie(OAUTH_STATE_COOKIE, `${state}:${userId}`, getOAuthCookieOptions());
+  // Store state, DevVista user ID, and requested access mode in a signed HTTP-only cookie
+  res.cookie(
+    OAUTH_STATE_COOKIE,
+    `${state}:${userId}:${requestedMode}`,
+    getOAuthCookieOptions()
+  );
 
   const githubURL = new URL("https://github.com/login/oauth/authorize");
 
   githubURL.searchParams.append("client_id", clientId);
   githubURL.searchParams.append("redirect_uri", callbackUrl);
-  githubURL.searchParams.append("scope", "read:user repo");
+  githubURL.searchParams.append("scope", requestedScope);
   githubURL.searchParams.append("state", state);
 
   const shouldRedirect =
@@ -192,7 +206,7 @@ router.get("/callback", async (req: Request, res: Response) => {
       });
     }
 
-    const [originalState, userId] = savedState.split(":");
+    const [originalState, userId, requestedMode] = savedState.split(":");
 
     // Verify OAuth state
     if (state !== originalState || !userId) {
@@ -294,10 +308,25 @@ router.get("/callback", async (req: Request, res: Response) => {
       });
     }
 
+    // Track real granted scope so private repos stay strictly opt-in
+    const grantedScope =
+      typeof tokenData.scope === "string" && tokenData.scope.trim()
+        ? tokenData.scope.trim()
+        : requestedMode === "private"
+          ? "read:user repo"
+          : "read:user public_repo";
+    const grantedScopesList = grantedScope
+      .split(/[\s,]+/)
+      .map((item) => item.trim());
+    const hasPrivateScope =
+      requestedMode === "private" && grantedScopesList.includes("repo");
+
     // Save GitHub account details
     user.githubId = githubUser.id;
     user.githubUsername = githubUser.login;
     user.githubAccessToken = encryptToken(tokenData.access_token);
+    user.githubOAuthScope = grantedScope;
+    user.githubPrivateReposApproved = hasPrivateScope;
 
     await user.save();
 
@@ -307,6 +336,7 @@ router.get("/callback", async (req: Request, res: Response) => {
     return redirectToConnect(res, {
       connected: "github",
       handle: githubUser.login,
+      privateAccess: hasPrivateScope ? "true" : "false",
     });
   } catch (error) {
     console.error("GitHub callback error:", error);
@@ -353,6 +383,15 @@ router.get("/repositories", authMiddleware, async (req, res) => {
     );
 
     if (!githubResponse.ok) {
+      if (githubResponse.status === 401) {
+        return res.status(400).json({
+          success: false,
+          reconnectRequired: true,
+          message:
+            "Your GitHub connection has expired or been revoked. Please reconnect your GitHub account.",
+        });
+      }
+
       return res.status(githubResponse.status).json({
         success: false,
         message: "Unable to fetch GitHub repositories",
@@ -360,8 +399,14 @@ router.get("/repositories", authMiddleware, async (req, res) => {
     }
 
     const repositories = (await githubResponse.json()) as any[];
+    const allowPrivate = Boolean(user.githubPrivateReposApproved);
 
-    const formattedRepositories = repositories.map((repo) => ({
+    // Enforce user's consent: filter out private repos unless explicitly approved
+    const visibleRepositories = allowPrivate
+      ? repositories
+      : repositories.filter((repo) => !repo.private);
+
+    const formattedRepositories = visibleRepositories.map((repo) => ({
       id: repo.id,
       name: repo.name,
       fullName: repo.full_name,
@@ -377,6 +422,7 @@ router.get("/repositories", authMiddleware, async (req, res) => {
     return res.status(200).json({
       success: true,
       count: formattedRepositories.length,
+      privateAccessEnabled: allowPrivate,
       repositories: formattedRepositories,
     });
   } catch (error) {
@@ -445,5 +491,168 @@ router.get(
     }
   }
 );
+
+// Disconnect GitHub account and remove encrypted access token
+router.delete("/disconnect", authMiddleware, async (req, res) => {
+  try {
+    const userId = (req as any).user?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first",
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      {
+        $unset: {
+          githubId: 1,
+          githubUsername: 1,
+          githubAccessToken: 1,
+        },
+        $set: {
+          githubPrivateReposApproved: false,
+          githubOAuthScope: null,
+        },
+      },
+      { returnDocument: "after" }
+    );
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "GitHub account disconnected and encrypted token removed.",
+    });
+  } catch (error) {
+    console.error("GitHub disconnect error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while disconnecting GitHub",
+    });
+  }
+});
+
+// Helper: build a real contribution grid from cached Project.recentCommits dates
+const buildWeeksFromCachedCommits = async (
+  userId: string
+): Promise<{ totalContributions: number; weeks: ContributionDay[][] }> => {
+  const projects = await Project.find({ userId }).select("recentCommits");
+  const countsByDate = new Map<string, number>();
+
+  for (const project of projects) {
+    for (const commit of project.recentCommits ?? []) {
+      const d = new Date(commit.date);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = d.toISOString().slice(0, 10);
+      countsByDate.set(key, (countsByDate.get(key) ?? 0) + 1);
+    }
+  }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  // Show trailing 26 weeks aligned to Sunday for a crisp, honest fallback grid
+  const totalDays = 26 * 7;
+  const start = new Date(today);
+  start.setUTCDate(start.getUTCDate() - (totalDays - 1) - today.getUTCDay());
+
+  const weeks: ContributionDay[][] = [];
+  let currentWeek: ContributionDay[] = [];
+  let totalContributions = 0;
+
+  for (let i = 0; i < totalDays + today.getUTCDay(); i++) {
+    const cursor = new Date(start);
+    cursor.setUTCDate(start.getUTCDate() + i);
+    if (cursor > today) break;
+    const key = cursor.toISOString().slice(0, 10);
+    const count = countsByDate.get(key) ?? 0;
+    totalContributions += count;
+
+    currentWeek.push({
+      date: key,
+      count,
+      weekday: cursor.getUTCDay(),
+    });
+
+    if (currentWeek.length === 7) {
+      weeks.push(currentWeek);
+      currentWeek = [];
+    }
+  }
+
+  if (currentWeek.length > 0) {
+    weeks.push(currentWeek);
+  }
+
+  return { totalContributions, weeks };
+};
+
+// Fetch real GitHub contribution calendar (GraphQL, or honest fallback to cached project commits)
+router.get("/contributions", authMiddleware, async (req, res) => {
+  try {
+    const userId = (req as any).user?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User authentication failed",
+      });
+    }
+
+    const user = await User.findById(userId).select(
+      "githubId githubUsername +githubAccessToken"
+    );
+
+    if (!user || !user.githubUsername || !user.githubAccessToken) {
+      const cached = await buildWeeksFromCachedCommits(userId);
+      return res.status(200).json({
+        success: true,
+        connected: false,
+        source: "cached_commits",
+        githubUsername: null,
+        totalContributions: cached.totalContributions,
+        weeks: cached.weeks,
+      });
+    }
+
+    try {
+      const accessToken = await getUserGithubAccessToken(userId);
+      const calendar = await fetchUserContributions(
+        accessToken,
+        user.githubUsername
+      );
+      return res.status(200).json({
+        success: true,
+        connected: true,
+        source: "github_graphql",
+        githubUsername: user.githubUsername,
+        totalContributions: calendar.totalContributions,
+        weeks: calendar.weeks,
+      });
+    } catch (graphqlErr) {
+      console.error("GitHub GraphQL contributions fallback:", graphqlErr);
+      const cached = await buildWeeksFromCachedCommits(userId);
+      return res.status(200).json({
+        success: true,
+        connected: true,
+        source: "cached_commits",
+        githubUsername: user.githubUsername,
+        totalContributions: cached.totalContributions,
+        weeks: cached.weeks,
+      });
+    }
+  } catch (error) {
+    console.error("GitHub contributions error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while fetching contribution activity",
+    });
+  }
+});
 
 export default router;

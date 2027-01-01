@@ -229,7 +229,7 @@ router.get("/developers", async (req, res) => {
       shareHandle: buildShareHandle(dev),
       bio: dev.bio || "",
       githubUrl: dev.githubUsername
-        ? `https://github.com{dev.githubUsername}`
+        ? `https://github.com/${dev.githubUsername}`
         : null,
       projectCount: projects.length,
       topLanguages,
@@ -257,7 +257,7 @@ router.get("/developers/:identifier", async (req, res) => {
     { githubUsername: new RegExp(`^${escapeRegex(rawIdentifier)}$`, "i") },
   ];
 
-  if (mongoose.Types.ObjectId.isValid(rawIdentifier)) {
+  if (mongoose.isValidObjectId(rawIdentifier)) {
     lookupConditions.push({ _id: rawIdentifier });
   }
 
@@ -285,7 +285,7 @@ router.get("/developers/:identifier", async (req, res) => {
       shareHandle: buildShareHandle(dev),
       bio: dev.bio || "",
       githubUrl: dev.githubUsername
-        ? `https://github.com{dev.githubUsername}`
+        ? `https://github.com/${dev.githubUsername}`
         : null,
       projectCount: projects.length,
     },
