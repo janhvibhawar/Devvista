@@ -7,6 +7,12 @@ import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
+import {
+  validateConfirmPassword,
+  validateEmail,
+  validateName,
+  validateNewPassword,
+} from '../utils/validation.ts'
 
 export default function Register() {
   usePageTitle('Create Account')
@@ -17,26 +23,40 @@ export default function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string | null
+    email?: string | null
+    password?: string | null
+    confirmPassword?: string | null
+  }>({})
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
 
-    if (!name.trim() || !email.trim() || !password) {
-      setError('Please fill in your name, email, and password.')
-      return
+    const nextErrors = {
+      name: validateName(name),
+      email: validateEmail(email),
+      password: validateNewPassword(password),
+      confirmPassword: validateConfirmPassword(password, confirmPassword),
     }
+    setFieldErrors(nextErrors)
 
-    if (password.length < 6) {
-      setError('Password should be at least 6 characters long.')
+    if (
+      nextErrors.name ||
+      nextErrors.email ||
+      nextErrors.password ||
+      nextErrors.confirmPassword
+    ) {
       return
     }
 
     setSubmitting(true)
     try {
-      await register(name.trim(), email.trim(), password)
+      await register(name.trim(), email.trim().toLowerCase(), password)
       pushToast('success', 'Account created! You are now signed in.')
       navigate('/dashboard', { replace: true })
     } catch (err) {
@@ -108,13 +128,35 @@ export default function Register() {
                 <input
                   id="register-name"
                   type="text"
-                  className="input"
+                  className={`input${fieldErrors.name ? ' is-invalid' : ''}`}
                   placeholder="Alex Rivera"
                   autoComplete="name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  maxLength={80}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? 'register-name-error' : undefined}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        name: validateName(e.target.value),
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      name: validateName(name),
+                    }))
+                  }
                   required
                 />
+                {fieldErrors.name && (
+                  <span id="register-name-error" className="form-error">
+                    {fieldErrors.name}
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
@@ -124,29 +166,122 @@ export default function Register() {
                 <input
                   id="register-email"
                   type="email"
-                  className="input"
+                  className={`input${fieldErrors.email ? ' is-invalid' : ''}`}
                   placeholder="you@example.com"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={254}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'register-email-error' : undefined}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (fieldErrors.email) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        email: validateEmail(e.target.value),
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      email: validateEmail(email),
+                    }))
+                  }
                   required
                 />
+                {fieldErrors.email && (
+                  <span id="register-email-error" className="form-error">
+                    {fieldErrors.email}
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
                 <label htmlFor="register-password" className="form-label">
                   Password
+                  <span className="form-hint">8+ chars, letter &amp; number</span>
                 </label>
                 <input
                   id="register-password"
                   type="password"
-                  className="input"
-                  placeholder="At least 6 characters"
+                  className={`input${fieldErrors.password ? ' is-invalid' : ''}`}
+                  placeholder="At least 8 characters"
                   autoComplete="new-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  maxLength={72}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'register-password-error' : undefined}
+                  onChange={(e) => {
+                    const nextPass = e.target.value
+                    setPassword(nextPass)
+                    if (fieldErrors.password) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        password: validateNewPassword(nextPass),
+                        confirmPassword: confirmPassword
+                          ? validateConfirmPassword(nextPass, confirmPassword)
+                          : prev.confirmPassword,
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      password: validateNewPassword(password),
+                    }))
+                  }
                   required
                 />
+                {fieldErrors.password && (
+                  <span id="register-password-error" className="form-error">
+                    {fieldErrors.password}
+                  </span>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="register-confirm" className="form-label">
+                  Confirm password
+                </label>
+                <input
+                  id="register-confirm"
+                  type="password"
+                  className={`input${fieldErrors.confirmPassword ? ' is-invalid' : ''}`}
+                  placeholder="Re-enter your password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  maxLength={72}
+                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                  aria-describedby={fieldErrors.confirmPassword ? 'register-confirm-error' : undefined}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value)
+                    if (fieldErrors.confirmPassword) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        confirmPassword: validateConfirmPassword(
+                          password,
+                          e.target.value
+                        ),
+                      }))
+                    }
+                  }}
+                  onBlur={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      confirmPassword: validateConfirmPassword(
+                        password,
+                        confirmPassword
+                      ),
+                    }))
+                  }
+                  required
+                />
+                {fieldErrors.confirmPassword && (
+                  <span id="register-confirm-error" className="form-error">
+                    {fieldErrors.confirmPassword}
+                  </span>
+                )}
               </div>
 
               <button

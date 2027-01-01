@@ -29,9 +29,8 @@ import { ToggleSwitch } from '../components/ToggleSwitch.tsx'
 import { useAuth } from '../context/useAuth.ts'
 import { useToast } from '../context/useToast.ts'
 import { usePageTitle } from '../hooks/usePageTitle.ts'
+import { validateBio, validateProfileSlug } from '../utils/validation.ts'
 import type { ProfileSettings, SocialStatusResponse } from '../types/api.ts'
-
-const SLUG_REGEX = /^[a-z0-9_-]{3,30}$/
 
 const formatExpiry = (iso?: string | null): string | null => {
   if (!iso) return null
@@ -263,18 +262,19 @@ export default function Connect() {
     e.preventDefault()
     setSettingsError(null)
 
-    const cleanedSlug = profileSlug.trim().toLowerCase()
-    if (cleanedSlug && !SLUG_REGEX.test(cleanedSlug)) {
-      setSettingsError(
-        'Handle must be 3–30 characters using lowercase letters, numbers, hyphens, or underscores.'
-      )
+    const slugErr = validateProfileSlug(profileSlug)
+    if (slugErr) {
+      setSettingsError(slugErr)
       return
     }
 
-    if (bio.trim().length > 300) {
-      setSettingsError('Bio must be 300 characters or fewer.')
+    const bioErr = validateBio(bio)
+    if (bioErr) {
+      setSettingsError(bioErr)
       return
     }
+
+    const cleanedSlug = profileSlug.trim().toLowerCase()
 
     setSavingSettings(true)
     try {
@@ -586,11 +586,19 @@ export default function Connect() {
                 <input
                   id="profile-slug"
                   type="text"
-                  className="input mono"
+                  className={`input mono${validateProfileSlug(profileSlug) ? ' is-invalid' : ''}`}
                   placeholder={user?.githubUsername || 'your-handle'}
                   value={profileSlug}
-                  onChange={(e) => setProfileSlug(e.target.value)}
+                  onChange={(e) => {
+                    setProfileSlug(e.target.value)
+                    if (settingsError) setSettingsError(null)
+                  }}
                 />
+                {validateProfileSlug(profileSlug) && (
+                  <span className="form-error">
+                    {validateProfileSlug(profileSlug)}
+                  </span>
+                )}
               </div>
 
               <div className="form-group">
@@ -600,20 +608,26 @@ export default function Connect() {
                     className="form-hint mono"
                     style={{
                       color:
-                        bio.length > 300 ? 'var(--danger)' : undefined,
+                        bio.trim().length > 300 ? 'var(--danger)' : undefined,
                     }}
                   >
-                    {bio.length} / 300
+                    {bio.trim().length} / 300
                   </span>
                 </label>
                 <textarea
                   id="profile-bio"
-                  className="textarea"
+                  className={`textarea${validateBio(bio) ? ' is-invalid' : ''}`}
                   placeholder="Full-stack developer building reliable web apps with TypeScript, React, and Node.js..."
                   value={bio}
-                  onChange={(e) => setBio(e.target.value)}
+                  onChange={(e) => {
+                    setBio(e.target.value)
+                    if (settingsError) setSettingsError(null)
+                  }}
                   maxLength={320}
                 />
+                {validateBio(bio) && (
+                  <span className="form-error">{validateBio(bio)}</span>
+                )}
               </div>
 
               <div className="share-preview-box">
