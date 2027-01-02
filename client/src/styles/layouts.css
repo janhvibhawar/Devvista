@@ -14,7 +14,7 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #4f46e5 0%, #0f172a 100%);
+  background: var(--accent);
   color: #ffffff;
   display: inline-flex;
   align-items: center;

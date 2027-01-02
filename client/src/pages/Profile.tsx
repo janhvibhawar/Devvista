@@ -19,7 +19,7 @@ import {
   RefreshIcon,
   StarIcon,
 } from '../components/Icons.tsx'
-import { LoadingState } from '../components/LoadingState.tsx'
+import { SkeletonGrid } from '../components/LoadingState.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { PublicLayout } from '../components/PublicLayout.tsx'
 import { useToast } from '../context/useToast.ts'
@@ -262,8 +262,13 @@ export default function Profile() {
   if (loading) {
     return (
       <PublicLayout>
-        <div className="container-narrow">
-          <LoadingState label={`Loading portfolio for @${username}...`} />
+        <div className="container-narrow" style={{ paddingTop: 'var(--space-10)' }}>
+          <div className="skeleton-card" style={{ marginBottom: 'var(--space-6)' }}>
+            <div className="skeleton-line is-title" style={{ width: '38%', height: 28 }} />
+            <div className="skeleton-line is-short" />
+            <div className="skeleton-line" style={{ width: '68%' }} />
+          </div>
+          <SkeletonGrid count={2} withImage />
         </div>
       </PublicLayout>
     )

@@ -87,7 +87,7 @@ router.post("/:contentId", authMiddleware, async (req, res) => {
   }
 
   const contentId = String(req.params.contentId || "");
-  if (!mongoose.Types.ObjectId.isValid(contentId)) {
+  if (!mongoose.isValidObjectId(contentId)) {
     res.status(400).json({ success: false, message: "Invalid content ID" });
     return;
   }
@@ -254,7 +254,7 @@ router.post("/:contentId/retry", authMiddleware, async (req, res) => {
   }
 
   const contentId = String(req.params.contentId || "");
-  if (!mongoose.Types.ObjectId.isValid(contentId)) {
+  if (!mongoose.isValidObjectId(contentId)) {
     res.status(400).json({ success: false, message: "Invalid content ID" });
     return;
   }

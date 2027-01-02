@@ -324,3 +324,98 @@ export const fetchRepositoryActivity = async (
     syncedAt: new Date(),
   };
 };
+
+export interface ContributionDay {
+  date: string;
+  count: number;
+  weekday: number;
+}
+
+export interface ContributionCalendarResult {
+  totalContributions: number;
+  weeks: ContributionDay[][];
+}
+
+interface GitHubGraphQLCalendarResponse {
+  data?: {
+    user?: {
+      contributionsCollection?: {
+        contributionCalendar?: {
+          totalContributions: number;
+          weeks: Array<{
+            contributionDays: Array<{
+              date: string;
+              contributionCount: number;
+              weekday: number;
+            }>;
+          }>;
+        };
+      };
+    } | null;
+  };
+  errors?: Array<{ message?: string }>;
+}
+
+// Fetch real 52-week contribution calendar via GitHub GraphQL API
+export const fetchUserContributions = async (
+  accessToken: string,
+  username: string
+): Promise<ContributionCalendarResult> => {
+  const query = `
+    query($login: String!) {
+      user(login: $login) {
+        contributionsCollection {
+          contributionCalendar {
+            totalContributions
+            weeks {
+              contributionDays {
+                date
+                contributionCount
+                weekday
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const response = await fetch(`${GITHUB_API_BASE}/graphql`, {
+    method: "POST",
+    headers: {
+      ...buildHeaders(accessToken),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      query,
+      variables: { login: username },
+    }),
+  });
+
+  if (!response.ok) {
+    handleGitHubErrorResponse(response, "contribution calendar");
+  }
+
+  const payload = (await response.json()) as GitHubGraphQLCalendarResponse;
+
+  if (payload.errors && payload.errors.length > 0) {
+    const firstMsg = payload.errors[0]?.message || "GitHub GraphQL error";
+    throw new GitHubApiError(502, firstMsg, false);
+  }
+
+  const calendar = payload.data?.user?.contributionsCollection?.contributionCalendar;
+  if (!calendar) {
+    throw new GitHubApiError(404, "GitHub contribution calendar not available", false);
+  }
+
+  return {
+    totalContributions: calendar.totalContributions,
+    weeks: calendar.weeks.map((week) =>
+      week.contributionDays.map((day) => ({
+        date: day.date,
+        count: day.contributionCount,
+        weekday: day.weekday,
+      }))
+    ),
+  };
+};

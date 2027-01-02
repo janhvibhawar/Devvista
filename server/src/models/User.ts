@@ -11,6 +11,8 @@ interface IUser {
   githubId?: number;
   githubUsername?: string;
   githubAccessToken?: string;
+  githubPrivateReposApproved?: boolean;
+  githubOAuthScope?: string | null;
 
   isProfilePublic: boolean;
   profileSlug?: string | null;
@@ -21,6 +23,9 @@ interface IUser {
   autoPlatforms: SocialPlatform[];
   dailyGenerationCount: number;
   lastGenerationDate: string | null;
+
+  resetPasswordTokenHash?: string | null;
+  resetPasswordExpiresAt?: Date | null;
 }
 
 const EMAIL_REGEX =
@@ -64,6 +69,16 @@ const userSchema = new mongoose.Schema<IUser>(
     githubAccessToken: {
       type: String,
       select: false,
+    },
+
+    githubPrivateReposApproved: {
+      type: Boolean,
+      default: false,
+    },
+
+    githubOAuthScope: {
+      type: String,
+      default: null,
     },
 
     isProfilePublic: {
@@ -112,6 +127,18 @@ const userSchema = new mongoose.Schema<IUser>(
     lastGenerationDate: {
       type: String,
       default: null,
+    },
+
+    resetPasswordTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    resetPasswordExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
     },
   },
   {

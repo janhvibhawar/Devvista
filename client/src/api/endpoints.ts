@@ -3,6 +3,8 @@ import type {
   ConnectedAccountsResponse,
   ContentListResponse,
   ContentResponse,
+  ContributionsResponse,
+  ForgotPasswordResponse,
   GitHubReposResponse,
   LoginResponse,
   PostingPreferences,
@@ -45,18 +47,46 @@ export const loginUser = (payload: { email: string; password: string }) =>
 export const fetchCurrentUser = () =>
   apiFetch<ProfileResponse>('/api/auth/profile')
 
+export const requestPasswordReset = (email: string) =>
+  apiFetch<ForgotPasswordResponse>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    auth: false,
+  })
+
+export const confirmPasswordReset = (payload: {
+  token: string
+  password: string
+}) =>
+  apiFetch<ApiBaseResponse>('/api/auth/reset-password', {
+    method: 'POST',
+    body: payload,
+    auth: false,
+  })
+
 // OAuth browser URLs
 export const buildOAuthLoginUrl = (
-  platform: 'github' | 'linkedin' | 'x'
+  platform: 'github' | 'linkedin' | 'x',
+  options?: { includePrivate?: boolean }
 ): string | null => {
   const token = getStoredToken()
   if (!token) return null
-  return `${API_BASE_URL}/api/${platform}/login?token=${encodeURIComponent(token)}`
+  const params = new URLSearchParams({ token })
+  if (platform === 'github' && options?.includePrivate) {
+    params.set('includePrivate', 'true')
+  }
+  return `${API_BASE_URL}/api/${platform}/login?${params.toString()}`
 }
 
 // GitHub
 export const fetchGithubRepositories = () =>
   apiFetch<GitHubReposResponse>('/api/github/repositories')
+
+export const disconnectGithub = () =>
+  apiFetch<ApiBaseResponse>('/api/github/disconnect', { method: 'DELETE' })
+
+export const fetchGithubContributions = () =>
+  apiFetch<ContributionsResponse>('/api/github/contributions')
 
 // Projects
 export const fetchProjects = () => apiFetch<ProjectsListResponse>('/api/projects')

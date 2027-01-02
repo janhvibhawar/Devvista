@@ -117,7 +117,7 @@ router.post("/", authMiddleware, async (req, res) => {
 
   const { contentId, scheduledFor, timezone, platforms } = req.body ?? {};
 
-  if (!contentId || !mongoose.Types.ObjectId.isValid(String(contentId))) {
+  if (!contentId || !mongoose.isValidObjectId(String(contentId))) {
     res.status(400).json({ success: false, message: "Valid contentId is required." });
     return;
   }
@@ -247,7 +247,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
   }
 
   const scheduleId = String(req.params.id || "");
-  if (!mongoose.Types.ObjectId.isValid(scheduleId)) {
+  if (!mongoose.isValidObjectId(scheduleId)) {
     res.status(400).json({ success: false, message: "Invalid scheduled post ID." });
     return;
   }
@@ -353,7 +353,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
   }
 
   const scheduleId = String(req.params.id || "");
-  if (!mongoose.Types.ObjectId.isValid(scheduleId)) {
+  if (!mongoose.isValidObjectId(scheduleId)) {
     res.status(400).json({ success: false, message: "Invalid scheduled post ID." });
     return;
   }

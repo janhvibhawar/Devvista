@@ -1,14 +1,9 @@
 /* Public Home Hero */
 .hero-section {
   background: radial-gradient(
-      circle at 15% 20%,
-      rgba(79, 70, 229, 0.34),
-      transparent 44%
-    ),
-    radial-gradient(
-      circle at 86% 24%,
-      rgba(16, 185, 129, 0.16),
-      transparent 40%
+      circle at 18% 20%,
+      rgba(109, 92, 231, 0.22),
+      transparent 46%
     ),
     var(--bg-dark);
   color: var(--text-inverse);
@@ -50,10 +45,7 @@
 }
 
 .hero-title-accent {
-  background: linear-gradient(90deg, #a5b4fc 0%, #6ee7b7 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #a99ef6;
 }
 
 .hero-subtitle {
@@ -269,7 +261,7 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #4f46e5 0%, #0f172a 100%);
+  background: var(--bg-dark);
   color: #ffffff;
   font-size: var(--text-base);
   font-weight: 700;
@@ -277,6 +269,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid rgba(109, 92, 231, 0.25);
 }
 
 .dev-name {
@@ -437,13 +430,8 @@
 .profile-banner {
   background: radial-gradient(
       circle at 12% 20%,
-      rgba(79, 70, 229, 0.32),
-      transparent 46%
-    ),
-    radial-gradient(
-      circle at 88% 70%,
-      rgba(16, 185, 129, 0.14),
-      transparent 42%
+      rgba(109, 92, 231, 0.24),
+      transparent 48%
     ),
     var(--bg-dark);
   color: var(--text-inverse);
@@ -490,15 +478,15 @@
   width: 72px;
   height: 72px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #6366f1 0%, #34d399 100%);
-  color: #0f172a;
+  background: #6d5ce7;
+  color: #ffffff;
   font-size: 1.65rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
 }
 
 .profile-name {
